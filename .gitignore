@@ -1,2 +1,18 @@
-# local backup from before the split into three files
+# הגדרות אישיות של Claude Code – לא משתפים אותן
+CLAUDE.local.md
+.claude/settings.local.json
+
+# גיבוי מקומי מלפני הפיצול לשלושה קבצים
 index.backup.html
+
+# קבצי ייצוא של היומן (מכילים את הטעימות האישיות שלי)
+whisky-*.json
+
+# קבצי מערכת שנוצרים לבד (Windows / Mac)
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# הגדרות של עורכי קוד
+.vscode/
+.idea/
