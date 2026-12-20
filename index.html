@@ -143,12 +143,17 @@
       <select id="filter-region" class="filter-input" aria-label="סינון לפי אזור">
         <option value="">כל האזורים</option>
       </select>
-      <select id="filter-score" class="filter-input" aria-label="סינון לפי ציון מינימלי">
-        <option value="">כל הציונים</option>
-        <option value="70">70 ומעלה</option>
-        <option value="80">80 ומעלה</option>
-        <option value="85">85 ומעלה</option>
-        <option value="90">90 ומעלה</option>
+      <div class="filter-input score-filter">
+        <label for="filter-score">ציון מינימלי</label>
+        <input type="range" id="filter-score" min="0" max="100" step="1" value="0">
+        <output id="filter-score-value" for="filter-score" dir="ltr">הכול</output>
+      </div>
+      <select id="sort-select" class="filter-input" aria-label="סדר המיון">
+        <option value="date-desc">מיון: חדש לישן</option>
+        <option value="score-desc">מיון: ציון גבוה לנמוך</option>
+        <option value="name-asc">מיון: שם א׳–ת׳</option>
+        <!-- מוצג כשממיינים בלחיצה על כותרת שאין לה אפשרות כאן -->
+        <option value="custom" disabled hidden>מיון: לפי עמודה בטבלה</option>
       </select>
       <button type="button" class="tool-btn" id="filter-clear" hidden>ניקוי סינון</button>
     </div>

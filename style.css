@@ -353,7 +353,36 @@ p.intro {
 }
 
 .filter-search {
+  flex: 1 1 100%; /* החיפוש תמיד בשורה משלו */
+}
+
+/* פס הציון המינימלי, במסגרת שנראית כמו שאר שדות הסינון */
+.score-filter {
   flex: 1 1 15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.score-filter label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.score-filter input[type="range"] {
+  flex: 1;
+  min-width: 4rem;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+
+.score-filter output {
+  min-width: 2.6rem;
+  text-align: center;
+  font-weight: 800;
+  color: #8a4b12;
 }
 
 .filter-count {
@@ -698,7 +727,7 @@ th[aria-sort="descending"] .sort-arrow {
   .card.journal-card {
     padding: 1rem 0.75rem;
   }
-  .filter-search {
+  .score-filter {
     flex-basis: 100%;
   }
   /* שתי הרשימות חולקות שורה; כפתור "ניקוי סינון" יורד לשורה הבאה */

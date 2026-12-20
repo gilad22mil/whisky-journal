@@ -25,6 +25,8 @@ const noResults = document.getElementById('no-results');
 const filterText = document.getElementById('filter-text');
 const filterRegion = document.getElementById('filter-region');
 const filterScore = document.getElementById('filter-score');
+const filterScoreValue = document.getElementById('filter-score-value');
+const sortSelect = document.getElementById('sort-select');
 const filterClear = document.getElementById('filter-clear');
 const filterCount = document.getElementById('filter-count');
 const sortHeaders = [...document.querySelectorAll('th[data-sort]')];
@@ -307,12 +309,26 @@ function updateSortHeaders() {
     th.setAttribute('aria-sort', active ? (sortState.dir === 'asc' ? 'ascending' : 'descending') : 'none');
     th.querySelector('.sort-arrow').textContent = active ? (sortState.dir === 'asc' ? '▲' : '▼') : '↕';
   });
+
+  // הרשימה "מיון" מראה את אותו מיון כמו הכותרות. אם אין לו אפשרות ברשימה – "לפי עמודה בטבלה"
+  const value = `${sortState.key}-${sortState.dir}`;
+  const hasOption = [...sortSelect.options].some(option => option.value === value);
+  sortSelect.value = hasOption ? value : 'custom';
 }
 
 // ---------- סינון ----------
 
+// הציון המינימלי שנבחר בפס (0 = בלי סינון)
+function minScore() {
+  return Number(filterScore.value) || 0;
+}
+
+function updateScoreLabel() {
+  filterScoreValue.textContent = minScore() > 0 ? `${minScore()}+` : 'הכול';
+}
+
 function isFiltering() {
-  return Boolean(filterText.value.trim() || filterRegion.value || filterScore.value);
+  return Boolean(filterText.value.trim() || filterRegion.value || minScore() > 0);
 }
 
 function matchesFilter(t) {
@@ -322,9 +338,9 @@ function matchesFilter(t) {
     if (!text.includes(query)) return false;
   }
   if (filterRegion.value && (t.region || '').trim() !== filterRegion.value) return false;
-  if (filterScore.value) {
-    if (t.score === '' || t.score === undefined) return false;
-    if (Number(t.score) < Number(filterScore.value)) return false;
+  if (minScore() > 0) {
+    if (t.score === '' || t.score === undefined) return false; // טעימה בלי ציון
+    if (Number(t.score) < minScore()) return false;
   }
   return true;
 }
@@ -332,7 +348,8 @@ function matchesFilter(t) {
 function clearFilters() {
   filterText.value = '';
   filterRegion.value = '';
-  filterScore.value = '';
+  filterScore.value = '0';
+  updateScoreLabel();
 }
 
 // בונה מחדש את רשימת האזורים מתוך הטעימות שביומן
@@ -546,6 +563,7 @@ if (tastings.some(t => !t.id)) {
   tastings.forEach(t => { if (!t.id) t.id = makeId(); });
   saveTastings(tastings);
 }
+updateScoreLabel(); // הדפדפן לפעמים זוכר את מיקום הפס מהביקור הקודם
 renderList();
 
 newBtn.addEventListener('click', () => openForm());
@@ -570,7 +588,20 @@ sortHeaders.forEach(th => {
 // סינון: מתעדכן תוך כדי הקלדה או בחירה
 filterText.addEventListener('input', () => renderList());
 filterRegion.addEventListener('change', () => renderList());
-filterScore.addEventListener('change', () => renderList());
+// פס הציון מסנן כבר תוך כדי גרירה
+filterScore.addEventListener('input', () => {
+  updateScoreLabel();
+  renderList();
+});
+
+// מיון מהרשימה הנפתחת, למשל "score-desc" = ציון, מהגבוה לנמוך
+sortSelect.addEventListener('change', () => {
+  const [key, dir] = sortSelect.value.split('-');
+  if (!DEFAULT_DIR[key]) return;
+  sortState.key = key;
+  sortState.dir = dir;
+  renderList();
+});
 filterClear.addEventListener('click', () => {
   clearFilters();
   renderList();
