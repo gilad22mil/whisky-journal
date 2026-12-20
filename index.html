@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7ead3">
+  <title>יומן הוויסקי שלי</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="page">
+  <main class="card">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="glass-icon" viewBox="0 0 64 64">
+        <path d="M14 10 h36 l-4 44 a4 4 0 0 1 -4 4 h-20 a4 4 0 0 1 -4 -4 z"
+              fill="none" stroke="#a8601a" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M16.6 30 h30.8 l-2.2 24 a2 2 0 0 1 -2 2 h-22.4 a2 2 0 0 1 -2 -2 z"
+              fill="#d4892a" opacity="0.85"/>
+        <rect x="24" y="22" width="9" height="9" rx="1.5" fill="#f8ead2" opacity="0.55" transform="rotate(-12 28 26)"/>
+      </symbol>
+    </svg>
+
+    <div class="title-row">
+      <svg class="glass" aria-hidden="true"><use href="#glass-icon"/></svg>
+      <h1>יומן הוויסקי שלי</h1>
+      <svg class="glass glass-mirror" aria-hidden="true"><use href="#glass-icon"/></svg>
+    </div>
+    <div class="divider"></div>
+    <p class="intro">
+      כל לגימה מספרת סיפור. כאן אשמור את הטעימות שלי – הארומות, הטעמים והרגעים – כדי לזכור מה אהבתי ולמה.
+    </p>
+
+    <div id="home-actions">
+      <button type="button" class="btn" id="new-tasting">
+        <span aria-hidden="true">＋</span>
+        טעימה חדשה
+      </button>
+
+      <div class="data-tools">
+        <button type="button" class="tool-btn" id="export-btn">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>
+          </svg>
+          ייצוא כל הטעימות
+        </button>
+        <button type="button" class="tool-btn" id="import-btn">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"
+               stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>
+          </svg>
+          ייבוא מקובץ
+        </button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+    </div>
+
+    <form id="tasting-form" class="tasting-form" hidden novalidate>
+      <h2 class="form-title" id="form-title">טעימה חדשה</h2>
+
+      <div class="form-grid">
+        <div class="field full">
+          <label for="f-name">שם הבקבוק <span class="required">*</span></label>
+          <input id="f-name" name="name" type="text" autocomplete="off" required>
+          <span class="error-msg" id="name-error" hidden>צריך למלא את שם הבקבוק</span>
+        </div>
+
+        <div class="field">
+          <label for="f-distillery">מזקקה</label>
+          <input id="f-distillery" name="distillery" type="text" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="f-region">אזור / מדינה</label>
+          <input id="f-region" name="region" type="text" autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label for="f-age">גיל (שנים)</label>
+          <input id="f-age" name="age" type="number" inputmode="numeric" min="0" max="100" step="1">
+        </div>
+
+        <div class="field">
+          <label for="f-abv">אחוז אלכוהול</label>
+          <input id="f-abv" name="abv" type="number" inputmode="decimal" min="0" max="100" step="0.1">
+        </div>
+
+        <div class="field full">
+          <label for="f-nose">ארומה</label>
+          <textarea id="f-nose" name="nose" rows="2"></textarea>
+        </div>
+
+        <div class="field full">
+          <label for="f-palate">טעם</label>
+          <textarea id="f-palate" name="palate" rows="2"></textarea>
+        </div>
+
+        <div class="field full">
+          <label for="f-finish">סיומת</label>
+          <textarea id="f-finish" name="finish" rows="2"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="f-score">ציון (0–100)</label>
+          <div class="score-row">
+            <input id="f-score" name="score" type="range" min="0" max="100" step="1" value="80">
+            <output class="score-value" id="score-value" for="f-score">80</output>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="f-date">תאריך</label>
+          <div class="date-row">
+            <input id="f-date" name="date" type="text" inputmode="numeric" placeholder="DD/MM/YYYY"
+                   maxlength="10" autocomplete="off" dir="ltr">
+            <button type="button" class="date-picker-btn" id="date-picker-btn" aria-label="בחירת תאריך מלוח שנה">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none"
+                   stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="5" width="18" height="16" rx="2"/>
+                <path d="M3 10h18M8 3v4M16 3v4"/>
+              </svg>
+            </button>
+            <input type="date" id="f-date-native" class="native-date" tabindex="-1" aria-hidden="true">
+          </div>
+          <span class="error-msg" id="date-error" hidden>תאריך לא תקין – יש לכתוב בפורמט DD/MM/YYYY</span>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn" id="submit-btn">שמירה</button>
+        <button type="button" class="btn btn-secondary" id="clear-btn">ניקוי</button>
+        <button type="button" class="btn btn-secondary" id="cancel-btn">ביטול</button>
+      </div>
+    </form>
+
+  </main>
+
+  <section class="card journal-card" id="journal" aria-label="הטעימות שלי" hidden>
+    <div class="filters">
+      <input type="search" id="filter-text" class="filter-input filter-search"
+             placeholder="חיפוש לפי שם, מזקקה, אזור או הערות" aria-label="חיפוש טעימות" autocomplete="off">
+      <select id="filter-region" class="filter-input" aria-label="סינון לפי אזור">
+        <option value="">כל האזורים</option>
+      </select>
+      <select id="filter-score" class="filter-input" aria-label="סינון לפי ציון מינימלי">
+        <option value="">כל הציונים</option>
+        <option value="70">70 ומעלה</option>
+        <option value="80">80 ומעלה</option>
+        <option value="85">85 ומעלה</option>
+        <option value="90">90 ומעלה</option>
+      </select>
+      <button type="button" class="tool-btn" id="filter-clear" hidden>ניקוי סינון</button>
+    </div>
+    <p class="filter-count" id="filter-count" aria-live="polite"></p>
+
+    <div class="table-wrap" id="table-wrap">
+      <table class="tastings-table">
+        <thead>
+          <tr>
+            <th data-sort="name"><button type="button" class="sort-btn">שם הבקבוק <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th data-sort="distillery" class="col-hide-sm"><button type="button" class="sort-btn">מזקקה <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th data-sort="region" class="col-hide-sm"><button type="button" class="sort-btn">אזור <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th data-sort="age" class="col-num col-hide-sm"><button type="button" class="sort-btn">גיל <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th data-sort="abv" class="col-num col-hide-sm"><button type="button" class="sort-btn">אלכוהול <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th data-sort="score" class="col-num"><button type="button" class="sort-btn">ציון <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th data-sort="date"><button type="button" class="sort-btn">תאריך <span class="sort-arrow" aria-hidden="true"></span></button></th>
+          </tr>
+        </thead>
+        <tbody id="tastings"></tbody>
+      </table>
+    </div>
+    <p class="no-results" id="no-results" hidden>לא נמצאו טעימות שמתאימות לסינון.</p>
+  </section>
+  </div>
+
+  <footer class="site-footer">נבנה עם Claude Code</footer>
+</body>
+</html>

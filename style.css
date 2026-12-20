@@ -1,0 +1,719 @@
+:root {
+  --bg-dark: #2b1a0f;
+  --bg-mid: #3d2414;
+  --amber: #d4892a;
+  --amber-light: #f0b85c;
+  --cream: #f8ead2;
+  --cream-soft: #e6d2b3;
+  --page-light: #fcf4e6;
+  --page-warm: #f0d9b2;
+  --text: #3d2414;
+  --text-soft: #6b4a2e;
+  --shadow: rgba(90, 50, 15, 0.18);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  font-family: "Segoe UI", "Rubik", "Assistant", Arial, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(240, 184, 92, 0.30), transparent 60%),
+    linear-gradient(180deg, var(--page-light) 0%, var(--page-warm) 100%);
+  background-attachment: fixed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1.5rem;
+  line-height: 1.6;
+}
+
+/* עוטף את המסגרת העליונה ואת מסגרת הטבלה, וממרכז אותן בגובה המסך */
+.page {
+  width: 100%;
+  margin-block: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.site-footer {
+  margin-top: 1.5rem;
+  font-size: 0.85rem;
+  color: var(--text-soft);
+  opacity: 0.75;
+  text-align: center;
+}
+
+.card {
+  width: 100%;
+  max-width: 34rem;
+  text-align: center;
+  padding: 2.5rem 1.75rem;
+  border-radius: 1.5rem;
+  background: linear-gradient(160deg, rgba(255, 252, 245, 0.92), rgba(250, 236, 212, 0.85));
+  border: 1px solid rgba(212, 137, 42, 0.35);
+  box-shadow: 0 1.25rem 3rem var(--shadow);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.4rem, 2vw, 0.85rem);
+  margin-bottom: 0.75rem;
+}
+
+.glass {
+  flex-shrink: 0;
+  width: clamp(1.9rem, 8vw, 2.75rem);
+  height: clamp(1.9rem, 8vw, 2.75rem);
+}
+
+.glass-mirror {
+  transform: scaleX(-1);
+}
+
+h1 {
+  font-size: clamp(2rem, 8vw, 2.9rem);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  background: linear-gradient(90deg, #c27618, #8a4b12);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  line-height: 1.2;
+}
+
+.divider {
+  width: 4rem;
+  height: 3px;
+  margin: 0 auto 1.25rem;
+  border-radius: 2px;
+  background: var(--amber);
+  opacity: 0.7;
+}
+
+p.intro {
+  font-size: clamp(1.05rem, 4vw, 1.2rem);
+  color: var(--text-soft);
+  margin-bottom: 2rem;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.25rem;
+  padding: 0.8rem 2rem;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--bg-dark);
+  background: linear-gradient(180deg, var(--amber-light), var(--amber));
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 0.5rem 1.25rem rgba(212, 137, 42, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0.75rem 1.5rem rgba(212, 137, 42, 0.45);
+  filter: brightness(1.05);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+
+.btn-secondary {
+  color: var(--text);
+  background: transparent;
+  border: 2px solid rgba(168, 96, 26, 0.45);
+  box-shadow: none;
+}
+
+.btn-secondary:hover {
+  background: rgba(212, 137, 42, 0.1);
+  box-shadow: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- טופס טעימה ---------- */
+
+.tasting-form {
+  text-align: right;
+  margin-top: 0.5rem;
+  animation: fade-in 0.25s ease;
+}
+
+.form-title {
+  font-size: 1.35rem;
+  color: #8a4b12;
+  margin-bottom: 1rem;
+  text-align: center;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.field.full {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.required {
+  color: #b4441a;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 1rem; /* 16px ומעלה – מונע זום אוטומטי באייפון */
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(168, 96, 26, 0.35);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  min-height: 3rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+.field input:focus,
+.field textarea:focus {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px rgba(212, 137, 42, 0.25);
+}
+
+.field input.invalid {
+  border-color: #b4441a;
+  box-shadow: 0 0 0 3px rgba(180, 68, 26, 0.18);
+}
+
+.error-msg {
+  font-size: 0.85rem;
+  color: #b4441a;
+}
+
+.score-row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.field input[type="range"] {
+  flex: 1;
+  min-height: 2.5rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--amber);
+  cursor: pointer;
+}
+
+.score-value {
+  min-width: 3.25rem;
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #8a4b12;
+}
+
+.date-row {
+  position: relative;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.date-row #f-date {
+  flex: 1;
+  text-align: right;
+}
+
+.date-picker-btn {
+  flex-shrink: 0;
+  width: 3rem;
+  min-height: 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8a4b12;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(168, 96, 26, 0.35);
+  border-radius: 0.75rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.date-picker-btn:hover {
+  background: rgba(212, 137, 42, 0.12);
+}
+
+.date-picker-btn:focus-visible {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px rgba(212, 137, 42, 0.25);
+}
+
+/* לוח השנה המובנה של הדפדפן – מוסתר, משמש רק לבחירה */
+.field input.native-date {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+/* ---------- טבלת הטעימות ---------- */
+
+.card.journal-card {
+  max-width: 62rem;
+  padding: 1.5rem;
+  text-align: right;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.filter-input {
+  font: inherit;
+  font-size: 1rem; /* 16px ומעלה – מונע זום אוטומטי באייפון */
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(168, 96, 26, 0.35);
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  min-height: 2.75rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.filter-input:focus {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px rgba(212, 137, 42, 0.25);
+}
+
+.filter-search {
+  flex: 1 1 15rem;
+}
+
+.filter-count {
+  margin: 0.6rem 0 0.75rem;
+  font-size: 0.9rem;
+  color: var(--text-soft);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(212, 137, 42, 0.35);
+  border-radius: 1rem;
+  box-shadow: 0 0.4rem 1rem rgba(90, 50, 15, 0.08);
+}
+
+.tastings-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.tastings-table th {
+  padding: 0;
+  background: rgba(212, 137, 42, 0.15);
+  color: #8a4b12;
+  white-space: nowrap;
+}
+
+.sort-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.col-num .sort-btn {
+  justify-content: center;
+}
+
+.sort-btn:hover {
+  background: rgba(212, 137, 42, 0.12);
+}
+
+.sort-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.sort-arrow {
+  font-size: 0.75rem;
+  opacity: 0.35;
+}
+
+th[aria-sort="ascending"] .sort-arrow,
+th[aria-sort="descending"] .sort-arrow {
+  opacity: 1;
+}
+
+.tastings-table td {
+  padding: 0.6rem 0.75rem;
+  border-top: 1px solid rgba(212, 137, 42, 0.2);
+  vertical-align: middle;
+  color: var(--text-soft);
+}
+
+.tastings-table td.col-num {
+  text-align: center;
+}
+
+.tasting-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.tasting-row:hover {
+  background: rgba(240, 184, 92, 0.14);
+}
+
+.tasting-row.is-open {
+  background: rgba(240, 184, 92, 0.22);
+}
+
+.tasting-row:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+/* רק שורה שנוספה או נערכה עכשיו מקבלת אנימציה */
+.tasting-row.is-new {
+  animation: fade-in 0.3s ease;
+}
+
+.tastings-table td.cell-name {
+  font-weight: 800;
+  color: var(--text);
+}
+
+/* חץ קטן שמראה שאפשר לפתוח את השורה */
+.row-chevron {
+  display: inline-block;
+  margin-inline-end: 0.4rem;
+  color: var(--amber);
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+
+.tasting-row.is-open .row-chevron {
+  transform: none;
+}
+
+.cell-date {
+  white-space: nowrap;
+}
+
+.details-row td {
+  background: rgba(255, 250, 240, 0.9);
+  padding: 0.9rem 1rem 0.6rem;
+}
+
+.details-row .notes {
+  margin-top: 0;
+}
+
+.no-notes {
+  font-size: 0.9rem;
+  color: var(--text-soft);
+}
+
+/* פרטים שמופיעים רק בטלפון, כי שם העמודות שלהם מוסתרות */
+.sm-extra {
+  display: none;
+  margin-bottom: 0.6rem;
+}
+
+.sm-extra .chips {
+  margin-top: 0.3rem;
+}
+
+.no-results {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  color: var(--text-soft);
+}
+
+.tasting-sub {
+  font-size: 0.95rem;
+  color: var(--text-soft);
+}
+
+.score-badge {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 4.2rem;
+  height: 4.2rem;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--amber-light), var(--amber));
+  color: var(--bg-dark);
+  font-weight: 800;
+  font-size: 1.6rem;
+  line-height: 1;
+  box-shadow: 0 0.35rem 0.9rem rgba(212, 137, 42, 0.35);
+}
+
+.score-badge small {
+  font-size: 0.62rem;
+  font-weight: 600;
+  margin-top: 0.2rem;
+}
+
+/* עיגול ציון קטן יותר, בתוך הטבלה */
+.score-badge.score-sm {
+  width: 2.8rem;
+  height: 2.8rem;
+  margin-inline: auto;
+  font-size: 1.15rem;
+  box-shadow: 0 0.2rem 0.5rem rgba(212, 137, 42, 0.3);
+}
+
+/* ציון 90 ומעלה – זהב כהה */
+.score-badge.score-top {
+  background: linear-gradient(180deg, #e3a03f, #a8601a);
+  color: var(--cream);
+  box-shadow: 0 0.35rem 1rem rgba(168, 96, 26, 0.5);
+}
+
+/* ציון מתחת ל-70 – גוון רך יותר */
+.score-badge.score-low {
+  background: var(--cream-soft);
+  color: var(--text-soft);
+  box-shadow: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+
+.chip {
+  font-size: 0.85rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(212, 137, 42, 0.15);
+  color: #7a4210;
+}
+
+.notes {
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.notes dt {
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #8a4b12;
+}
+
+.notes dd {
+  margin: 0 0 0.25rem;
+  color: var(--text-soft);
+  white-space: pre-line;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  margin-top: 0.6rem;
+}
+
+.card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: #8a4b12;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.card-btn:hover {
+  background: rgba(212, 137, 42, 0.12);
+  border-color: rgba(168, 96, 26, 0.3);
+}
+
+.card-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.card-btn.delete-btn {
+  color: #9a3b16;
+}
+
+.card-btn.delete-btn:hover {
+  background: rgba(180, 68, 26, 0.08);
+  border-color: rgba(180, 68, 26, 0.3);
+}
+
+.card-btn.delete-btn:focus-visible {
+  outline-color: #b4441a;
+}
+
+/* ---------- ייצוא וייבוא ---------- */
+
+.data-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(168, 96, 26, 0.35);
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease;
+}
+
+.tool-btn:hover {
+  background: rgba(212, 137, 42, 0.12);
+}
+
+.tool-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (max-width: 480px) {
+  .card {
+    padding: 2rem 1.25rem;
+  }
+  .btn {
+    width: 100%;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-actions {
+    flex-direction: column;
+  }
+  .card.journal-card {
+    padding: 1rem 0.75rem;
+  }
+  .filter-search {
+    flex-basis: 100%;
+  }
+  /* שתי הרשימות חולקות שורה; כפתור "ניקוי סינון" יורד לשורה הבאה */
+  .filters select {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+  .col-hide-sm {
+    display: none;
+  }
+  .sm-extra {
+    display: block;
+  }
+  .tastings-table td,
+  .sort-btn {
+    padding-inline: 0.55rem;
+  }
+}
