@@ -503,6 +503,45 @@ th[aria-sort="descending"] .sort-arrow {
   transform: none;
 }
 
+/* כפתור הכוכב שמסמן טעימה כמועדפת */
+.fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-inline-end: 0.25rem;
+  vertical-align: middle;
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--amber-light);
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+
+.fav-btn:hover {
+  color: var(--amber);
+  background: rgba(212, 137, 42, 0.12);
+}
+
+.fav-btn.is-fav {
+  color: var(--amber);
+}
+
+.fav-btn:active {
+  transform: scale(1.2);
+}
+
+.fav-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}
+
 .cell-date {
   white-space: nowrap;
 }
@@ -704,6 +743,17 @@ th[aria-sort="descending"] .sort-arrow {
 .tool-btn:focus-visible {
   outline: 2px solid var(--amber);
   outline-offset: 2px;
+}
+
+/* "רק מועדפות" כשהוא לחוץ */
+.fav-filter[aria-pressed="true"] {
+  color: var(--cream);
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.fav-filter[aria-pressed="true"]:hover {
+  filter: brightness(0.92);
 }
 
 @keyframes fade-in {

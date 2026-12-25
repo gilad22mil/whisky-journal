@@ -27,15 +27,21 @@ const filterRegion = document.getElementById('filter-region');
 const filterScore = document.getElementById('filter-score');
 const filterScoreValue = document.getElementById('filter-score-value');
 const sortSelect = document.getElementById('sort-select');
+const filterFav = document.getElementById('filter-fav');
 const filterClear = document.getElementById('filter-clear');
 const filterCount = document.getElementById('filter-count');
 const sortHeaders = [...document.querySelectorAll('th[data-sort]')];
 
-// השדות של כל טעימה (לפי ה-name של שדות הטופס)
+// שדות הטופס בלבד (לפי ה-name שלהם). favorite, id ו-createdAt נשמרים בטעימה בנפרד,
+// ואסור להוסיף אותם לכאן: אין להם שדה בטופס, ו-openForm תיכשל עליהם.
 const FIELDS = ['name', 'distillery', 'region', 'age', 'abv', 'nose', 'palate', 'finish', 'score', 'date'];
 
 // המזהה של הטעימה שעורכים עכשיו (null = מוסיפים טעימה חדשה)
 let editingId = null;
+
+// true כשעורכים טעימה שאין לה ציון, ועוד לא הזיזו את פס הציון.
+// פס (range) לא יכול להיות ריק, אז בלי זה הטעימה הייתה מקבלת ציון שלא נתנו לה.
+let scoreEmpty = false;
 
 // לפי איזו עמודה ממיינים, ובאיזה כיוון (asc = עולה, desc = יורד)
 const sortState = { key: 'date', dir: 'desc' };
@@ -82,6 +88,7 @@ function setDateError(show) {
 function resetForm() {
   form.reset();
   dateInput.value = today();
+  scoreEmpty = false;
   scoreValue.textContent = scoreInput.value;
   nameInput.classList.remove('invalid');
   nameError.hidden = true;
@@ -121,8 +128,12 @@ function openForm(tasting) {
   editingId = tasting ? tasting.id : null;
 
   if (tasting) {
-    FIELDS.forEach(field => { form.elements[field].value = tasting[field] ?? ''; });
-    scoreValue.textContent = scoreInput.value;
+    scoreEmpty = (tasting.score ?? '') === '';
+    FIELDS.forEach(field => {
+      if (field === 'score' && scoreEmpty) return; // הפס נשאר במקום ההתחלתי, והציון יישאר ריק
+      form.elements[field].value = tasting[field] ?? '';
+    });
+    scoreValue.textContent = scoreEmpty ? '–' : scoreInput.value;
     formTitle.textContent = 'עריכת טעימה';
     submitBtn.textContent = 'שמירת שינויים';
   } else {
@@ -178,6 +189,50 @@ function scoreBadge(t) {
   return badge;
 }
 
+// ---------- מועדפות ----------
+
+// מעדכן את מראה כפתור הכוכב: ★ מלא = מועדפת, ☆ ריק = לא
+function paintFav(btn, isFav) {
+  btn.textContent = isFav ? '★' : '☆';
+  btn.classList.toggle('is-fav', isFav);
+  btn.setAttribute('aria-pressed', String(isFav));
+  btn.title = isFav ? 'הסרה מהמועדפות' : 'סימון כמועדפת';
+}
+
+// כפתור הכוכב שבתחילת כל שורה
+function favButton(t) {
+  const btn = el('button', 'fav-btn');
+  btn.type = 'button';
+  btn.setAttribute('aria-label', `מועדפת: ${t.name}`);
+  paintFav(btn, Boolean(t.favorite));
+  btn.addEventListener('click', event => {
+    event.stopPropagation(); // הלחיצה על הכוכב לא פותחת את שורת הפרטים
+    toggleFavorite(t, btn);
+  });
+  return btn;
+}
+
+function toggleFavorite(t, btn) {
+  if (t.favorite) delete t.favorite; // טעימה רגילה פשוט בלי הסימון
+  else t.favorite = true;
+  if (!saveTastings(tastings)) {
+    alert('לא הצלחתי לשמור את הסימון בדפדפן. הוא ייעלם ברענון.');
+  }
+  if (!favOnly()) {
+    paintFav(btn, Boolean(t.favorite));
+    return;
+  }
+  // כשמציגים "רק מועדפות", טעימה שהוסרה מהמועדפות נעלמת מהטבלה.
+  // כדי שמי שעובד עם המקלדת לא יחזור לתחילת העמוד, עוברים לשורה הסמוכה.
+  const rows = [...list.querySelectorAll('.tasting-row')];
+  const i = rows.indexOf(btn.closest('tr'));
+  const neighbor = rows[i + 1] || rows[i - 1];
+  const neighborId = neighbor ? neighbor.dataset.id : null;
+  renderList();
+  const target = [...list.querySelectorAll('.tasting-row')].find(r => r.dataset.id === neighborId);
+  (target || filterFav).focus();
+}
+
 // שורה אחת בטבלה
 function renderRow(t) {
   const row = el('tr', 'tasting-row');
@@ -187,7 +242,7 @@ function renderRow(t) {
   if (openIds.has(t.id)) row.classList.add('is-open');
 
   const nameCell = el('td', 'cell-name');
-  nameCell.append(el('span', 'row-chevron', '▾'), t.name);
+  nameCell.append(favButton(t), el('span', 'row-chevron', '▾'), t.name);
 
   const scoreCell = el('td', 'col-num');
   scoreCell.append(scoreBadge(t));
@@ -204,6 +259,7 @@ function renderRow(t) {
 
   row.addEventListener('click', () => toggleDetails(t, row));
   row.addEventListener('keydown', event => {
+    if (event.target !== row) return; // מקש על כפתור הכוכב – לא פותחים את השורה
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       toggleDetails(t, row);
@@ -327,11 +383,21 @@ function updateScoreLabel() {
   filterScoreValue.textContent = minScore() > 0 ? `${minScore()}+` : 'הכול';
 }
 
+// האם הכפתור "רק מועדפות" לחוץ
+function favOnly() {
+  return filterFav.getAttribute('aria-pressed') === 'true';
+}
+
+function setFavOnly(on) {
+  filterFav.setAttribute('aria-pressed', String(on));
+}
+
 function isFiltering() {
-  return Boolean(filterText.value.trim() || filterRegion.value || minScore() > 0);
+  return Boolean(filterText.value.trim() || filterRegion.value || minScore() > 0 || favOnly());
 }
 
 function matchesFilter(t) {
+  if (favOnly() && !t.favorite) return false;
   const query = filterText.value.trim().toLocaleLowerCase();
   if (query) {
     const text = [t.name, t.distillery, t.region, t.nose, t.palate, t.finish].join(' ').toLocaleLowerCase();
@@ -349,6 +415,7 @@ function clearFilters() {
   filterText.value = '';
   filterRegion.value = '';
   filterScore.value = '0';
+  setFavOnly(false);
   updateScoreLabel();
 }
 
@@ -403,7 +470,9 @@ const STORAGE_KEY = 'whisky-journal.tastings';
 function loadTastings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(saved) ? saved : [];
+    if (!Array.isArray(saved)) return [];
+    // מדלגים על פריטים פגומים (למשל null או טעימה בלי שם), כדי שלא יפילו את כל הדף
+    return saved.filter(t => t && typeof t === 'object' && typeof t.name === 'string');
   } catch (e) {
     return []; // נתונים פגומים או אחסון חסום – מתחילים מרשימה ריקה
   }
@@ -493,6 +562,7 @@ function cleanImported(raw) {
     t.score = Number.isFinite(n) ? String(Math.round(Math.min(100, Math.max(0, n)))) : '';
   }
   if (t.date && !toIso(t.date)) t.date = '';
+  if (raw.favorite === true) t.favorite = true; // רק true מדויק נחשב מועדפת
 
   t.id = typeof raw.id === 'string' && /^[a-z0-9]{1,40}$/i.test(raw.id) ? raw.id : makeId();
   t.createdAt = typeof raw.createdAt === 'string' && !isNaN(Date.parse(raw.createdAt))
@@ -561,7 +631,9 @@ const tastings = loadTastings();
 // לטעימות שנשמרו לפני שהיה מזהה – נותנים מזהה עכשיו
 if (tastings.some(t => !t.id)) {
   tastings.forEach(t => { if (!t.id) t.id = makeId(); });
-  saveTastings(tastings);
+  if (!saveTastings(tastings)) {
+    alert('לא הצלחתי לעדכן את השמירה בדפדפן. היומן יעבוד, אבל שינויים עלולים להיעלם ברענון.');
+  }
 }
 updateScoreLabel(); // הדפדפן לפעמים זוכר את מיקום הפס מהביקור הקודם
 renderList();
@@ -602,6 +674,11 @@ sortSelect.addEventListener('change', () => {
   sortState.dir = dir;
   renderList();
 });
+// "רק מועדפות": כל לחיצה מדליקה או מכבה את הסינון
+filterFav.addEventListener('click', () => {
+  setFavOnly(!favOnly());
+  renderList();
+});
 filterClear.addEventListener('click', () => {
   clearFilters();
   renderList();
@@ -622,6 +699,7 @@ clearBtn.addEventListener('click', () => {
 });
 
 scoreInput.addEventListener('input', () => {
+  scoreEmpty = false; // הזיזו את הפס – עכשיו יש ציון
   scoreValue.textContent = scoreInput.value;
 });
 
@@ -638,6 +716,8 @@ form.addEventListener('submit', event => {
   const data = Object.fromEntries(
     [...new FormData(form)].map(([key, value]) => [key, String(value).trim()])
   );
+
+  if (scoreEmpty) data.score = ''; // לטעימה לא היה ציון, ולא נתנו לה ציון עכשיו
 
   if (!data.name) {
     nameInput.classList.add('invalid');
