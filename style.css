@@ -10,6 +10,7 @@
   --text: #3d2414;
   --text-soft: #6b4a2e;
   --shadow: rgba(90, 50, 15, 0.18);
+  --muted-mark: rgba(107, 74, 46, 0.3); /* עמודות "ללא אזור" / "אזורים אחרים" בגרף */
 }
 
 * {
@@ -218,6 +219,106 @@ p.intro {
 .field textarea {
   min-height: 4.5rem;
   resize: vertical;
+}
+
+/* רשימת המטבע – באותו עיצוב כמו שאר השדות */
+.field select {
+  font: inherit;
+  font-size: 1rem; /* 16px ומעלה – מונע זום אוטומטי באייפון */
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(168, 96, 26, 0.35);
+  border-radius: 0.75rem;
+  padding: 0 0.6rem;
+  min-height: 3rem;
+  cursor: pointer;
+}
+
+.field select:focus {
+  outline: none;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 3px rgba(212, 137, 42, 0.25);
+}
+
+/* שם הבקבוק + כפתור המילוי האוטומטי באותה שורה */
+.name-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.name-row input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.autofill-btn {
+  flex-shrink: 0;
+  min-height: 3rem;
+  white-space: nowrap;
+}
+
+.autofill-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.autofill-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+}
+
+.autofill-status {
+  font-size: 0.85rem;
+  color: var(--text-soft);
+}
+
+.autofill-status:empty {
+  display: none;
+}
+
+.autofill-status.is-error {
+  color: #b4441a;
+}
+
+/* כפתור שנראה כמו קישור קטן */
+.link-btn {
+  margin-inline-start: auto;
+  min-height: 2rem;
+  padding: 0 0.2rem;
+  font: inherit;
+  font-size: 0.85rem;
+  color: #8a4b12;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.link-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+  border-radius: 0.3rem;
+}
+
+/* מחיר + מטבע באותה שורה */
+.price-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.price-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.price-row select {
+  flex-shrink: 0;
+  width: 4.5rem;
 }
 
 .field input:focus,
@@ -555,6 +656,10 @@ th[aria-sort="descending"] .sort-arrow {
   margin-top: 0;
 }
 
+.details-meta {
+  margin: 0 0 0.6rem;
+}
+
 .no-notes {
   font-size: 0.9rem;
   color: var(--text-soft);
@@ -756,6 +861,259 @@ th[aria-sort="descending"] .sort-arrow {
   filter: brightness(0.92);
 }
 
+/* ---------- לשוניות ---------- */
+
+.tabs {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  margin-bottom: 1rem;
+  background: rgba(212, 137, 42, 0.1);
+  border-radius: 999px;
+  width: fit-content;
+}
+
+.tab {
+  min-height: 2.75rem;
+  padding: 0.4rem 1.4rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-soft);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab[aria-selected="true"] {
+  color: var(--bg-dark);
+  background: linear-gradient(180deg, var(--amber-light), var(--amber));
+  box-shadow: 0 0.25rem 0.6rem rgba(212, 137, 42, 0.3);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.tab-panel {
+  animation: fade-in 0.2s ease;
+}
+
+/* ---------- סטטיסטיקות ---------- */
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 1rem 0.75rem;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(212, 137, 42, 0.35);
+  border-radius: 1rem;
+}
+
+.stat-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.stat-value {
+  font-size: clamp(2.25rem, 9vw, 3rem);
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--text);
+}
+
+.stat-note {
+  font-size: 0.85rem;
+  color: var(--text-soft);
+}
+
+.stats-heading {
+  margin: 1.5rem 0 0.6rem;
+  font-size: 1.1rem;
+  color: #8a4b12;
+}
+
+.top-list {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.top-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(212, 137, 42, 0.25);
+  border-radius: 0.9rem;
+}
+
+.top-rank {
+  flex-shrink: 0;
+  width: 1.8rem;
+  height: 1.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  color: #8a4b12;
+  background: rgba(212, 137, 42, 0.15);
+  border-radius: 50%;
+}
+
+.top-text {
+  flex: 1;
+  min-width: 0; /* מאפשר לשם ארוך להתקצר במקום לדחוף את הציון החוצה */
+  display: flex;
+  flex-direction: column;
+}
+
+.top-name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.top-sub {
+  font-size: 0.85rem;
+  color: var(--text-soft);
+}
+
+.top-item .score-badge.score-sm {
+  margin-inline: 0;
+}
+
+.stats-empty {
+  font-size: 0.95rem;
+  color: var(--text-soft);
+}
+
+/* הגרף: המיקום של הבועית נמדד ביחס למסגרת הזו */
+.chart-wrap {
+  position: relative;
+  padding: 0.5rem;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(212, 137, 42, 0.35);
+  border-radius: 1rem;
+}
+
+.region-svg {
+  display: block;
+  overflow: visible;
+}
+
+.chart-hit {
+  fill: transparent;
+  transition: fill 0.15s ease;
+}
+
+.chart-row {
+  cursor: pointer;
+  outline: none;
+}
+
+.chart-row:hover .chart-hit {
+  fill: rgba(212, 137, 42, 0.08);
+}
+
+.chart-row:focus-visible .chart-hit {
+  fill: rgba(212, 137, 42, 0.08);
+  stroke: var(--amber);
+  stroke-width: 2;
+}
+
+.chart-bar {
+  fill: var(--amber);
+}
+
+.chart-bar.is-muted {
+  fill: var(--muted-mark);
+}
+
+.chart-label {
+  fill: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chart-count {
+  fill: var(--text-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.chart-axis {
+  stroke: rgba(107, 74, 46, 0.35);
+  stroke-width: 1;
+}
+
+.chart-tooltip {
+  position: absolute;
+  z-index: 1;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  color: var(--cream);
+  background: var(--bg-mid);
+  border-radius: 0.5rem;
+  box-shadow: 0 0.3rem 0.8rem var(--shadow);
+  pointer-events: none;
+}
+
+.chart-table {
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--text-soft);
+}
+
+.chart-table summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.chart-table summary:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+  border-radius: 0.4rem;
+}
+
+.chart-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.chart-table th,
+.chart-table td {
+  padding: 0.35rem 0.6rem;
+  text-align: right;
+  border-top: 1px solid rgba(212, 137, 42, 0.2);
+}
+
+.chart-table th {
+  color: #8a4b12;
+}
+
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(6px); }
   to   { opacity: 1; transform: none; }
@@ -794,5 +1152,27 @@ th[aria-sort="descending"] .sort-arrow {
   .tastings-table td,
   .sort-btn {
     padding-inline: 0.55rem;
+  }
+  /* בטלפון כפתור המילוי האוטומטי יורד לשורה משלו, ברוחב מלא */
+  .autofill-btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  /* הלשוניות ממלאות את כל הרוחב, חצי-חצי */
+  .tabs {
+    width: 100%;
+  }
+  .tab {
+    flex: 1;
+    padding-inline: 0.5rem;
+  }
+  .stat-tiles {
+    gap: 0.5rem;
+  }
+  .stat-tile {
+    padding: 0.8rem 0.5rem;
+  }
+  .chart-wrap {
+    padding: 0.35rem;
   }
 }
