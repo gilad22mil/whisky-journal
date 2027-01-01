@@ -781,6 +781,7 @@ th[aria-sort="descending"] .sort-arrow {
   border-radius: 999px;
   background: rgba(212, 137, 42, 0.15);
   color: #7a4210;
+  overflow-wrap: anywhere;
 }
 
 .notes {
@@ -799,6 +800,7 @@ th[aria-sort="descending"] .sort-arrow {
   margin: 0 0 0.25rem;
   color: var(--text-soft);
   white-space: pre-line;
+  overflow-wrap: anywhere; /* קישור ארוך נשבר לשורות במקום להרחיב את הטבלה */
 }
 
 .card-actions {
