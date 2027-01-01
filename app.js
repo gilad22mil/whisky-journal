@@ -92,6 +92,8 @@ const MAX_PHOTOS = 3;
 let formPhotos = [];
 // התמונות כפי שהן שמורות עכשיו, כדי לדעת אם שינו אותן בטופס
 let loadedPhotos = [];
+// מתי נשמרו התמונות שנטענו, כדי לגלות אם חלון אחר שינה אותן בינתיים
+let loadedPhotosAt;
 // true בזמן שמקטינים תמונות בשביל הטופס הנוכחי
 let photosBusy = false;
 // true בזמן שטוענים את התמונות השמורות של הטעימה שעורכים
@@ -107,6 +109,9 @@ const TEXT_KEYS = ['name', 'distillery', 'region'];
 
 // השורות שפתוחות עכשיו (כדי שיישארו פתוחות אחרי מיון או סינון)
 const openIds = new Set();
+
+// התמונות שכבר הוצגו בשורות הפרטים, לפי מזהה הטעימה
+const photoBoxes = new Map();
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -458,11 +463,7 @@ function renderDetails(t) {
   });
   cell.append(notes.children.length ? notes : el('p', 'no-notes', 'אין הערות טעימה.'));
 
-  // מקום לתמונות. הן נטענות רגע אחרי שהשורה נפתחת, ובלי תמונות המקום נשאר מוסתר
-  const photos = el('div', 'photo-list details-photos');
-  photos.hidden = true;
-  cell.append(photos);
-  showDetailsPhotos(t, photos);
+  cell.append(detailsPhotos(t));
 
   const actions = el('div', 'card-actions');
   actions.append(
@@ -476,12 +477,27 @@ function renderDetails(t) {
   return row;
 }
 
+// המקום של התמונות בשורת הפרטים. הן נטענות רגע אחרי שהשורה נפתחת, ובלי תמונות הוא נשאר מוסתר.
+// חיפוש ומיון בונים את הטבלה מחדש, ולכן משתמשים שוב במקום שכבר מלא, והתמונות לא מהבהבות.
+function detailsPhotos(t) {
+  const ready = photoBoxes.get(t.id);
+  if (ready && ready.photosAt === t.photosAt && ready.name === t.name) return ready.box;
+
+  const box = el('div', 'photo-list details-photos');
+  box.hidden = true;
+  photoBoxes.set(t.id, { box, photosAt: t.photosAt, name: t.name });
+  showDetailsPhotos(t, box);
+  return box;
+}
+
 // מביא את התמונות השמורות של הטעימה ומציג אותן בשורת הפרטים
 async function showDetailsPhotos(t, container) {
   let photos;
   try {
-    photos = await getPhotos(t.id);
+    ({ photos } = await getPhotoRecord(t.id));
   } catch (e) {
+    // שוכחים את המקום הזה, כדי שבפתיחה הבאה ננסה לטעון שוב
+    if (photoBoxes.get(t.id)?.box === container) photoBoxes.delete(t.id);
     container.replaceWith(el('p', 'no-notes', 'לא הצלחתי לטעון את התמונות.'));
     return;
   }
@@ -1642,6 +1658,7 @@ function clearFormPhotos() {
 // מתחיל טופס אחר: שוכח גם אילו תמונות היו שמורות
 function resetPhotos() {
   loadedPhotos = [];
+  loadedPhotosAt = undefined;
   photosLoading = false;
   photosLoadFailed = false;
   clearFormPhotos();
@@ -1654,9 +1671,10 @@ async function loadFormPhotos(id) {
   renderFormPhotos();
 
   let photos = [];
+  let savedAt;
   let failed = false;
   try {
-    photos = await getPhotos(id);
+    ({ photos, savedAt } = await getPhotoRecord(id));
   } catch (e) {
     failed = true;
   }
@@ -1665,6 +1683,7 @@ async function loadFormPhotos(id) {
   photosLoading = false;
   photosLoadFailed = failed;
   loadedPhotos = photos;
+  loadedPhotosAt = savedAt;
   formPhotos = [...photos];
   if (failed) setPhotoStatus('לא הצלחתי לטעון את התמונות השמורות. השמירה לא תשנה אותן.', true);
   renderFormPhotos();
@@ -1706,7 +1725,8 @@ async function addPhotos(files) {
 
 // ---------- שמירת התמונות (IndexedDB) ----------
 // ב-localStorage יש מקום רק לכ-5 מגה-בייט, ולכן התמונות נשמרות במחסן הגדול של הדפדפן.
-// לכל טעימה עם תמונות יש רשומה אחת: { tastingId, photos: [תמונה, ...] }
+// לכל טעימה עם תמונות יש רשומה אחת: { tastingId, photos: [תמונה, ...], savedAt }
+// אותה שעה נשמרת גם בטעימה (photosAt). כך הטקסט השמור משתנה, וחלונות אחרים יודעים להתעדכן.
 
 const PHOTO_DB = 'whisky-journal';
 const PHOTO_STORE = 'photos';
@@ -1736,15 +1756,16 @@ async function withPhotoStore(mode, action) {
   }
 }
 
-async function getPhotos(tastingId) {
+// savedAt חסר כשאין תמונות, או כשהן נשמרו לפני שהוספנו אותו
+async function getPhotoRecord(tastingId) {
   const record = await withPhotoStore('readonly', store => store.get(tastingId));
-  return record ? record.photos : [];
+  return record || { photos: [] };
 }
 
 // מחליף את כל התמונות של הטעימה. רשימה ריקה מוחקת את הרשומה
-async function putPhotos(tastingId, photos) {
+async function putPhotos(tastingId, photos, savedAt) {
   if (!photos.length) return deletePhotos(tastingId);
-  await withPhotoStore('readwrite', store => store.put({ tastingId, photos }));
+  await withPhotoStore('readwrite', store => store.put({ tastingId, photos, savedAt }));
   // מבקשים מהדפדפן לא לפנות את הנתונים לבד כשחסר מקום. הוא רשאי לסרב
   navigator.storage?.persist?.().catch(() => {});
 }
@@ -1823,6 +1844,7 @@ function syncFromStorage() {
   lastRaw = raw;
   items.forEach(t => { if (!t.id) t.id = makeId(); });
   tastings.splice(0, tastings.length, ...items);
+  photoBoxes.clear(); // אולי גם התמונות השתנו
   renderList();
 }
 
@@ -1916,6 +1938,7 @@ function deleteTasting(id, name) {
     alert('לא הצלחתי לעדכן את השמירה בדפדפן. הטעימה עלולה לחזור אחרי רענון.');
   }
   openIds.delete(id);
+  photoBoxes.delete(id);
   if (editingId === id) closeForm(); // מחקו את הטעימה שבדיוק ערכו
   renderList();
 }
@@ -2268,10 +2291,20 @@ form.addEventListener('submit', async event => {
   const id = isNew ? makeId() : editingId;
 
   // קודם התמונות: אם הן נכשלות הטופס נשאר פתוח, ושום דבר לא הולך לאיבוד
+  let photosAt = null; // יישאר null אם התמונות לא השתנו
   if (photosChanged() || (isNew && formPhotos.length)) {
     page.inert = true; // נועל את הדף לרגע, כדי שלחיצה נוספת לא תשמור פעמיים
     try {
-      await putPhotos(id, formPhotos);
+      // חלון אחר שינה את התמונות מאז שהטופס נפתח? לא דורסים בלי לשאול
+      if (!isNew && (await getPhotoRecord(id)).savedAt !== loadedPhotosAt &&
+          !confirm('התמונות של הטעימה הזו השתנו בחלון אחר מאז שפתחת אותה.\n' +
+            'להחליף אותן בתמונות שבטופס הזה?\n\n"ביטול" ישאיר את הטופס פתוח, בלי לשמור.')) {
+        page.inert = false;
+        submitBtn.focus();
+        return;
+      }
+      photosAt = new Date().toISOString();
+      await putPhotos(id, formPhotos, photosAt);
     } catch (e) {
       page.inert = false;
       alert('לא הצלחתי לשמור את התמונות, ולכן הטעימה עוד לא נשמרה.\n' +
@@ -2293,6 +2326,7 @@ form.addEventListener('submit', async event => {
     saved = { ...data, id, createdAt: new Date().toISOString() };
     tastings.push(saved);
   }
+  if (photosAt) saved.photosAt = photosAt;
 
   if (!saveTastings(tastings)) {
     alert('לא הצלחתי לשמור את הטעימה בדפדפן. היא תוצג עכשיו, אבל תיעלם ברענון.');
