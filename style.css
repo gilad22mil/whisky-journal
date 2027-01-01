@@ -449,6 +449,91 @@ p.intro {
   pointer-events: none;
 }
 
+/* תמונות הבקבוק בטופס */
+.photos-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.photos-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.photos-count,
+.photo-note,
+.photo-status {
+  font-size: 0.85rem;
+  color: var(--text-soft);
+}
+
+.photo-status:empty {
+  display: none;
+}
+
+.photo-status.is-error {
+  color: #b4441a;
+}
+
+/* תמיד שלוש עמודות שוות, כדי שגם בטלפון שלוש תמונות ייכנסו בשורה */
+.photo-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+
+.photo-item {
+  position: relative;
+}
+
+.photo-item img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border: 1px solid rgba(168, 96, 26, 0.35);
+  border-radius: 0.75rem;
+}
+
+.photo-remove {
+  position: absolute;
+  top: 0.3rem;
+  left: 0.3rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  font: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--cream);
+  background: rgba(43, 26, 15, 0.75);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.photo-remove:hover {
+  background: var(--bg-dark);
+}
+
+.photo-remove:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.photo-tools .tool-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .form-actions {
   display: flex;
   gap: 0.75rem;

@@ -56,6 +56,13 @@ const chatPreview = document.getElementById('chat-preview');
 const chatDetails = document.getElementById('chat-details');
 const chatFillBtn = document.getElementById('chat-fill-btn');
 const currencySelect = document.getElementById('f-currency');
+const formPhotoList = document.getElementById('form-photos');
+const photosCount = document.getElementById('photos-count');
+const photoCameraBtn = document.getElementById('photo-camera-btn');
+const photoUploadBtn = document.getElementById('photo-upload-btn');
+const photoCamera = document.getElementById('photo-camera');
+const photoUpload = document.getElementById('photo-upload');
+const photoStatus = document.getElementById('photo-status');
 
 // שדות הטופס בלבד (לפי ה-name שלהם). favorite, id ו-createdAt נשמרים בטעימה בנפרד,
 // ואסור להוסיף אותם לכאן: אין להם שדה בטופס, ו-openForm תיכשל עליהם.
@@ -72,6 +79,12 @@ let scoreEmpty = false;
 
 // "צילום" של הטופס כפי שנפתח, כדי לדעת אם הקלידו בו משהו מאז
 let formSnapshot = '';
+
+const MAX_PHOTOS = 3;
+// התמונות שבטופס עכשיו, אחרי הקטנה. כל איפוס של הטופס יוצר רשימה חדשה
+let formPhotos = [];
+// true בזמן שמקטינים תמונות בשביל הטופס הנוכחי
+let photosBusy = false;
 
 // לפי איזו עמודה ממיינים, ובאיזה כיוון (asc = עולה, desc = יורד)
 const sortState = { key: 'date', dir: 'desc' };
@@ -166,17 +179,28 @@ function resetForm() {
   NUMBER_FIELDS.forEach(field => setNumberError(field, false));
   setDateError(false);
   resetAutofill();
+  resetPhotos();
   formSnapshot = formState();
   clearDraft();
 }
 
-// כל הערכים שבטופס עכשיו, כטקסט אחד שקל להשוות
+// כל ערכי הטקסט שבטופס עכשיו, כטקסט אחד שקל להשוות
 function formState() {
   return JSON.stringify([...new FormData(form)]);
 }
 
 function hasUnsavedChanges() {
-  return !form.hidden && formState() !== formSnapshot;
+  return !form.hidden && (textChanged() || hasFormPhotos());
+}
+
+// יש בטופס תמונות, או תמונה שעוד בהכנה
+function hasFormPhotos() {
+  return formPhotos.length > 0 || photosBusy;
+}
+
+// רק הטקסט, בלי התמונות. הטיוטה שומרת טקסט בלבד
+function textChanged() {
+  return formState() !== formSnapshot;
 }
 
 // הוספת לוכסנים אוטומטית תוך כדי הקלדה: 16122026 → 16/12/2026
@@ -250,15 +274,16 @@ function openForm(tasting) {
 
 function closeForm() {
   resetAutofill();
+  resetPhotos();
   form.hidden = true;
   homeActions.hidden = false;
   editingId = null;
   clearDraft();
 }
 
-// כפתור "ביטול": שואל לפני שמוחקים טקסט שלא נשמר
+// כפתור "ביטול": שואל לפני שמוחקים טקסט או תמונות שלא נשמרו
 function cancelForm() {
-  if (hasUnsavedChanges() && !confirm('לסגור בלי לשמור?\nמה שהקלדת יימחק.')) return;
+  if (hasUnsavedChanges() && !confirm('לסגור בלי לשמור?\nהשינויים שלך יימחקו.')) return;
   closeForm();
 }
 
@@ -1450,6 +1475,119 @@ function fillFromChat() {
   chatBtn.focus();
 }
 
+// ---------- תמונות הבקבוק ----------
+
+const PHOTO_SIZE = 1280;   // הצד הארוך אחרי ההקטנה, בפיקסלים
+const PHOTO_QUALITY = 0.8; // איכות ה-JPEG, מ-0 עד 1
+
+// מקטין תמונה ומחזיר קובץ JPEG חדש. נכשל אם הקובץ אינו תמונה שהדפדפן מכיר.
+// הציור מחדש גם משאיר בחוץ מידע נסתר שהמצלמה מוסיפה, כמו מיקום הצילום.
+async function shrinkPhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1, PHOTO_SIZE / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; // ב-JPEG אין שקיפות, ובלי זה רקע שקוף יהפוך לשחור
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', PHOTO_QUALITY));
+    if (!blob) throw new Error('toBlob failed');
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// תמונה להצגה בדף. הכתובת הזמנית משתחררת אחרי הטעינה, כדי לא לתפוס זיכרון
+function photoImage(blob, alt) {
+  const img = el('img');
+  img.alt = alt;
+  const url = URL.createObjectURL(blob);
+  img.onload = img.onerror = () => URL.revokeObjectURL(url);
+  img.src = url;
+  return img;
+}
+
+function setPhotoStatus(text, isError = false) {
+  photoStatus.textContent = text;
+  photoStatus.classList.toggle('is-error', isError);
+}
+
+// מצייר מחדש את התמונות שבטופס, את המונה ואת מצב הכפתורים
+function renderFormPhotos() {
+  formPhotoList.hidden = !formPhotos.length;
+  formPhotoList.replaceChildren(...formPhotos.map((blob, i) => {
+    const item = el('div', 'photo-item');
+    const remove = el('button', 'photo-remove', '×');
+    remove.type = 'button';
+    remove.disabled = photosBusy; // שההודעה "מכין את התמונות" לא תיעלם באמצע
+    remove.setAttribute('aria-label', `הסרת תמונה ${i + 1}`);
+    remove.addEventListener('click', () => removeFormPhoto(i));
+    item.append(photoImage(blob, `תמונה ${i + 1}`), remove);
+    return item;
+  }));
+  photosCount.textContent = `${formPhotos.length} מתוך ${MAX_PHOTOS}`;
+  const locked = photosBusy || formPhotos.length >= MAX_PHOTOS;
+  photoCameraBtn.disabled = locked;
+  photoUploadBtn.disabled = locked;
+}
+
+function removeFormPhoto(index) {
+  formPhotos.splice(index, 1);
+  setPhotoStatus('');
+  renderFormPhotos();
+  // הכפתור שנלחץ נעלם, אז מעבירים את הפוקוס לכפתור הסמוך
+  const buttons = formPhotoList.querySelectorAll('.photo-remove');
+  (buttons[Math.min(index, buttons.length - 1)] || photoUploadBtn).focus();
+}
+
+function resetPhotos() {
+  formPhotos = [];
+  photosBusy = false; // הכנה שעוד רצה שייכת לטופס הקודם, והיא תיעצר לבד
+  setPhotoStatus('');
+  renderFormPhotos();
+}
+
+// מקטין את הקבצים שנבחרו ומוסיף אותם לטופס, עד MAX_PHOTOS
+async function addPhotos(files) {
+  if (photosBusy || !files.length) return;
+  const target = formPhotos;
+  let failed = 0;
+  let skipped = 0;
+
+  photosBusy = true;
+  setPhotoStatus('מכין את התמונות…');
+  renderFormPhotos();
+  for (const file of files) {
+    if (target !== formPhotos) break; // הטופס נסגר או נוקה בינתיים
+    if (target.length >= MAX_PHOTOS) {
+      skipped++;
+      continue;
+    }
+    try {
+      target.push(await shrinkPhoto(file));
+    } catch (e) {
+      failed++;
+    }
+  }
+  if (target !== formPhotos) return; // לא נוגעים בטופס שנפתח אחר כך
+  photosBusy = false;
+  renderFormPhotos();
+
+  const messages = [];
+  if (failed) messages.push(failed === 1 ? 'קובץ אחד לא נוסף, כי לא הצלחתי לקרוא אותו כתמונה.'
+    : `${failed} קבצים לא נוספו, כי לא הצלחתי לקרוא אותם כתמונות.`);
+  if (skipped) messages.push(`אפשר עד ${MAX_PHOTOS} תמונות, ולכן ` +
+    (skipped === 1 ? 'קובץ אחד לא נוסף.' : `${skipped} קבצים לא נוספו.`));
+  setPhotoStatus(messages.join(' '), messages.length > 0);
+}
+
 // ---------- שמירה קבועה בדפדפן (localStorage) ----------
 
 const STORAGE_KEY = 'whisky-journal.tastings';
@@ -1545,7 +1683,7 @@ let draftRaw = null;
 
 function saveDraft() {
   if (form.hidden) return;
-  if (!hasUnsavedChanges()) {
+  if (!textChanged()) {
     clearDraft();
     return;
   }
@@ -1832,6 +1970,18 @@ chatAnswer.addEventListener('input', () => {
   hideChatPreview();
   setChatStatus('');
 });
+
+// תמונות: הכפתורים פותחים את שדות הקבצים המוסתרים
+photoCameraBtn.addEventListener('click', () => photoCamera.click());
+photoUploadBtn.addEventListener('click', () => photoUpload.click());
+[photoCamera, photoUpload].forEach(input => {
+  input.addEventListener('change', () => {
+    const files = [...input.files]; // מעתיקים לפני האיפוס, שמרוקן את הרשימה
+    input.value = ''; // כדי שאפשר יהיה לבחור שוב את אותו קובץ
+    addPhotos(files);
+  });
+});
+
 // המפתח של Apify מגרסה קודמת כבר לא בשימוש, אז לא משאירים אותו בדפדפן
 try { localStorage.removeItem('whisky-journal.apifyToken'); } catch (e) { /* האחסון חסום */ }
 
@@ -1881,7 +2031,7 @@ importFile.addEventListener('change', () => {
 
 // ניקוי הטופס: מחזיר את כל השדות למצב ההתחלתי, בלי לסגור את הטופס
 clearBtn.addEventListener('click', () => {
-  if (!confirm('לנקות את כל השדות בטופס?')) return;
+  if (!confirm(hasFormPhotos() ? 'לנקות את כל השדות והתמונות בטופס?' : 'לנקות את כל השדות בטופס?')) return;
   resetForm();
   nameInput.focus();
 });
