@@ -322,5 +322,19 @@
   </div>
 
   <footer class="site-footer">נבנה עם Claude Code</footer>
+
+  <!-- חלון ההגדלה של תמונה. נפתח בלחיצה על תמונה בפרטי הטעימה -->
+  <dialog class="photo-viewer" id="photo-viewer" aria-label="תמונה מוגדלת">
+    <button type="button" class="viewer-btn viewer-close" id="viewer-close">
+      <span aria-hidden="true">×</span>
+      סגירה
+    </button>
+    <div class="viewer-stage" id="viewer-stage"></div>
+    <div class="viewer-bar">
+      <button type="button" class="viewer-btn" id="viewer-prev">הקודמת</button>
+      <span class="viewer-count" id="viewer-count" role="status"></span>
+      <button type="button" class="viewer-btn" id="viewer-next">הבאה</button>
+    </div>
+  </dialog>
 </body>
 </html>
