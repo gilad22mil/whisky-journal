@@ -64,6 +64,12 @@ const photoUploadBtn = document.getElementById('photo-upload-btn');
 const photoCamera = document.getElementById('photo-camera');
 const photoUpload = document.getElementById('photo-upload');
 const photoStatus = document.getElementById('photo-status');
+const photoViewer = document.getElementById('photo-viewer');
+const viewerStage = document.getElementById('viewer-stage');
+const viewerCount = document.getElementById('viewer-count');
+const viewerPrev = document.getElementById('viewer-prev');
+const viewerNext = document.getElementById('viewer-next');
+const viewerClose = document.getElementById('viewer-close');
 
 // שדות הטופס בלבד (לפי ה-name שלהם). favorite, id ו-createdAt נשמרים בטעימה בנפרד,
 // ואסור להוסיף אותם לכאן: אין להם שדה בטופס, ו-openForm תיכשל עליהם.
@@ -452,6 +458,12 @@ function renderDetails(t) {
   });
   cell.append(notes.children.length ? notes : el('p', 'no-notes', 'אין הערות טעימה.'));
 
+  // מקום לתמונות. הן נטענות רגע אחרי שהשורה נפתחת, ובלי תמונות המקום נשאר מוסתר
+  const photos = el('div', 'photo-list details-photos');
+  photos.hidden = true;
+  cell.append(photos);
+  showDetailsPhotos(t, photos);
+
   const actions = el('div', 'card-actions');
   actions.append(
     cardButton('share', 'שיתוף', `שיתוף הטעימה ${t.name} כקובץ`, '', () => exportOne(t)),
@@ -462,6 +474,56 @@ function renderDetails(t) {
 
   row.append(cell);
   return row;
+}
+
+// מביא את התמונות השמורות של הטעימה ומציג אותן בשורת הפרטים
+async function showDetailsPhotos(t, container) {
+  let photos;
+  try {
+    photos = await getPhotos(t.id);
+  } catch (e) {
+    container.replaceWith(el('p', 'no-notes', 'לא הצלחתי לטעון את התמונות.'));
+    return;
+  }
+  if (!photos.length) return;
+  container.append(...photos.map((blob, i) => {
+    const item = el('button', 'photo-item photo-open');
+    item.type = 'button';
+    item.title = 'הגדלה';
+    item.append(photoImage(blob, photoAlt(t.name, i, photos.length)));
+    item.addEventListener('click', () => openViewer(t.name, photos, i));
+    return item;
+  }));
+  container.hidden = false;
+}
+
+// תיאור התמונה, שקורא מסך מקריא
+function photoAlt(name, index, count) {
+  return `${name}, תמונה ${index + 1} מתוך ${count}`;
+}
+
+// ---------- תמונה מוגדלת ----------
+
+// מה מוצג עכשיו בחלון ההגדלה
+let viewer = { name: '', photos: [], index: 0 };
+
+function openViewer(name, photos, index) {
+  viewer = { name, photos, index };
+  const single = photos.length < 2;
+  viewerPrev.hidden = single;
+  viewerNext.hidden = single;
+  viewerCount.hidden = single;
+  showPhoto(index);
+  photoViewer.showModal();
+}
+
+// אחרי התמונה האחרונה חוזרים לראשונה, וגם להפך
+function showPhoto(index) {
+  const count = viewer.photos.length;
+  viewer.index = (index + count) % count;
+  viewerStage.replaceChildren(
+    photoImage(viewer.photos[viewer.index], photoAlt(viewer.name, viewer.index, count)));
+  viewerCount.textContent = `${viewer.index + 1} מתוך ${count}`;
 }
 
 // פתיחה וסגירה של שורת הפרטים, בלי לבנות מחדש את כל הטבלה
@@ -2087,6 +2149,21 @@ photoUploadBtn.addEventListener('click', () => photoUpload.click());
     addPhotos(files);
   });
 });
+
+// תמונה מוגדלת. סגירה ב-Esc מובנית ב-dialog
+viewerPrev.addEventListener('click', () => showPhoto(viewer.index - 1));
+viewerNext.addEventListener('click', () => showPhoto(viewer.index + 1));
+viewerClose.addEventListener('click', () => photoViewer.close());
+photoViewer.addEventListener('click', event => {
+  // לחיצה על הרקע שמסביב לתמונה
+  if (event.target === photoViewer || event.target === viewerStage) photoViewer.close();
+});
+photoViewer.addEventListener('keydown', event => {
+  // הדף מימין לשמאל, ולכן החץ שמאלה הוא "הבאה"
+  if (event.key === 'ArrowLeft') showPhoto(viewer.index + 1);
+  if (event.key === 'ArrowRight') showPhoto(viewer.index - 1);
+});
+photoViewer.addEventListener('close', () => viewerStage.replaceChildren());
 
 // המפתח של Apify מגרסה קודמת כבר לא בשימוש, אז לא משאירים אותו בדפדפן
 try { localStorage.removeItem('whisky-journal.apifyToken'); } catch (e) { /* האחסון חסום */ }

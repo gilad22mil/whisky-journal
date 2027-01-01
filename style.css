@@ -489,6 +489,12 @@ p.intro {
   gap: 0.6rem;
 }
 
+/* בפרטי הטעימה: אותן שלוש עמודות, אבל לא רחבות מדי במסך מחשב */
+.details-photos {
+  grid-template-columns: repeat(3, minmax(0, 8rem));
+  margin-top: 0.8rem;
+}
+
 .photo-item {
   position: relative;
 }
@@ -500,6 +506,103 @@ p.intro {
   object-fit: cover;
   border: 1px solid rgba(168, 96, 26, 0.35);
   border-radius: 0.75rem;
+}
+
+/* תמונה שאפשר ללחוץ עליה כדי להגדיל */
+.photo-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0.75rem;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.photo-open:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* חלון ההגדלה, על כל המסך */
+.photo-viewer {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh; /* בטלפון: בלי השטח שמתחת לשורת הכתובת */
+  max-width: none;
+  max-height: none;
+  padding: 1rem;
+  color: var(--cream);
+  background: rgba(43, 26, 15, 0.94);
+  border: none;
+}
+
+.photo-viewer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.photo-viewer::backdrop {
+  background: none;
+}
+
+/* הדף שמאחור לא נגלל כשהחלון פתוח */
+html:has(.photo-viewer[open]) {
+  overflow: hidden;
+}
+
+.viewer-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.viewer-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 0.5rem;
+}
+
+.viewer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.viewer-count {
+  min-width: 5rem;
+  text-align: center;
+}
+
+.viewer-btn {
+  min-height: 2.75rem;
+  padding: 0.45rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--cream);
+  background: rgba(248, 234, 210, 0.12);
+  border: 1px solid rgba(248, 234, 210, 0.4);
+  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.viewer-btn:hover {
+  background: rgba(248, 234, 210, 0.22);
+}
+
+.viewer-btn:focus-visible {
+  outline: 2px solid var(--amber-light);
+  outline-offset: 2px;
+}
+
+.viewer-close {
+  align-self: flex-end;
 }
 
 .photo-remove {
