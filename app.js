@@ -1689,6 +1689,13 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) syncFromStorage();
 });
 
+// עבודה בלי אינטרנט: מפעילים את sw.js, ששומר עותק של קובצי היומן.
+// זה אפשרי רק מכתובת אינטרנט, ולא כשפותחים את הקובץ בלחיצה כפולה.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  // אם ההפעלה נכשלה היומן עובד כרגיל, רק בלי האפשרות לפתוח אותו בלי רשת
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
 newBtn.addEventListener('click', () => openForm());
 cancelBtn.addEventListener('click', closeForm);
 exportBtn.addEventListener('click', exportAll);
