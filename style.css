@@ -631,6 +631,49 @@ html:has(.photo-viewer[open]) {
   outline-offset: 2px;
 }
 
+/* מתחת לתמונות בטופס: "ראשית" לראשונה, וכפתור לכל האחרות */
+.photo-main,
+.photo-make-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.35rem;
+  padding: 0.2rem;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-align: center;
+  color: #8a4b12;
+}
+
+.photo-main {
+  font-weight: 700;
+}
+
+.photo-make-main {
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(168, 96, 26, 0.35);
+  border-radius: 0.75rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.photo-make-main:hover {
+  background: rgba(212, 137, 42, 0.12);
+}
+
+.photo-make-main:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.photo-make-main:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .photo-tools {
   display: flex;
   flex-wrap: wrap;

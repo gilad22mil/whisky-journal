@@ -1623,6 +1623,7 @@ function renderFormPhotos() {
     remove.setAttribute('aria-label', `הסרת תמונה ${i + 1}`);
     remove.addEventListener('click', () => removeFormPhoto(i));
     item.append(photoImage(blob, `תמונה ${i + 1}`), remove);
+    if (formPhotos.length > 1) item.append(i === 0 ? el('span', 'photo-main', 'ראשית') : mainButton(i));
     return item;
   }));
   photosCount.textContent = `${formPhotos.length} מתוך ${MAX_PHOTOS}`;
@@ -1636,6 +1637,26 @@ function renderFormPhotos() {
 // מצבים שבהם אי אפשר להוסיף תמונות
 function photosLocked() {
   return photosBusy || photosLoading || photosLoadFailed;
+}
+
+// הכפתור שמתחת לכל תמונה שאינה הראשונה
+function mainButton(index) {
+  const btn = el('button', 'photo-make-main', 'הפיכה לראשית');
+  btn.type = 'button';
+  btn.disabled = photosBusy;
+  btn.setAttribute('aria-label', `הפיכה לראשית, תמונה ${index + 1}`);
+  btn.addEventListener('click', () => makeMainPhoto(index));
+  return btn;
+}
+
+// התמונה הראשית היא פשוט הראשונה ברשימה, ולכן מעבירים את התמונה להתחלה
+function makeMainPhoto(index) {
+  const [photo] = formPhotos.splice(index, 1);
+  formPhotos.unshift(photo);
+  setPhotoStatus('התמונה הועברה למקום הראשון.');
+  renderFormPhotos();
+  // הכפתור שנלחץ נבנה מחדש, אז מחזירים את הפוקוס לכפתור דומה
+  formPhotoList.querySelector('.photo-make-main').focus();
 }
 
 function removeFormPhoto(index) {
