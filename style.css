@@ -1153,6 +1153,32 @@ th[aria-sort="descending"] .sort-arrow {
   .sort-btn {
     padding-inline: 0.55rem;
   }
+  /* שם הבקבוק תופס את כל המקום שנשאר ליד הציון, תמיד בשורה אחת */
+  .tastings-table td.cell-name {
+    width: 100%;
+    max-width: 0; /* מונע משם ארוך להרחיב את הטבלה */
+    white-space: nowrap;
+  }
+  .cell-name .fav-btn {
+    margin-inline: -0.4rem 0;
+  }
+  .cell-name .row-chevron {
+    width: 0.8rem;
+    margin-inline-end: 0.25rem;
+    text-align: center;
+  }
+  .bottle-name {
+    display: inline-block;
+    max-width: calc(100% - 3rem); /* פחות הכוכב והחץ */
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+  }
+  /* כשהשורה פתוחה רואים את השם המלא */
+  .tasting-row.is-open .bottle-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   /* בטלפון כפתור המילוי האוטומטי יורד לשורה משלו, ברוחב מלא */
   .autofill-btn {
     flex: 1 1 100%;

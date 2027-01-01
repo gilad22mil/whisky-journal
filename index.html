@@ -90,11 +90,13 @@
         <div class="field">
           <label for="f-age">גיל (שנים)</label>
           <input id="f-age" name="age" type="number" inputmode="numeric" min="0" max="100" step="1">
+          <span class="error-msg" id="age-error" hidden>הגיל צריך להיות מספר בין 0 ל-100</span>
         </div>
 
         <div class="field">
           <label for="f-abv">אחוז אלכוהול</label>
           <input id="f-abv" name="abv" type="number" inputmode="decimal" min="0" max="100" step="0.1">
+          <span class="error-msg" id="abv-error" hidden>אחוז האלכוהול צריך להיות מספר בין 0 ל-100</span>
         </div>
 
         <div class="field">
@@ -123,6 +125,7 @@
               <option value="€">€</option>
             </select>
           </div>
+          <span class="error-msg" id="price-error" hidden>המחיר צריך להיות מספר, 0 או יותר</span>
         </div>
 
         <div class="field full">
@@ -202,6 +205,7 @@
       </button>
       <select id="sort-select" class="filter-input" aria-label="סדר המיון">
         <option value="date-desc">מיון: חדש לישן</option>
+        <option value="date-asc">מיון: ישן לחדש</option>
         <option value="score-desc">מיון: ציון גבוה לנמוך</option>
         <option value="name-asc">מיון: שם א׳–ת׳</option>
         <!-- מוצג כשממיינים בלחיצה על כותרת שאין לה אפשרות כאן -->
@@ -221,7 +225,7 @@
             <th data-sort="age" class="col-num col-hide-sm"><button type="button" class="sort-btn">גיל <span class="sort-arrow" aria-hidden="true"></span></button></th>
             <th data-sort="abv" class="col-num col-hide-sm"><button type="button" class="sort-btn">אלכוהול <span class="sort-arrow" aria-hidden="true"></span></button></th>
             <th data-sort="score" class="col-num"><button type="button" class="sort-btn">ציון <span class="sort-arrow" aria-hidden="true"></span></button></th>
-            <th data-sort="date"><button type="button" class="sort-btn">תאריך <span class="sort-arrow" aria-hidden="true"></span></button></th>
+            <th data-sort="date" class="col-hide-sm"><button type="button" class="sort-btn">תאריך <span class="sort-arrow" aria-hidden="true"></span></button></th>
           </tr>
         </thead>
         <tbody id="tastings"></tbody>

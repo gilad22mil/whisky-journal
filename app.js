@@ -99,9 +99,51 @@ function fromIso(iso) {
   return `${d}/${m}/${y}`;
 }
 
+// מציג או מסתיר הודעת שגיאה של שדה, ומחבר אותה לשדה כדי שגם קורא מסך יקריא אותה
+function setFieldError(input, errorEl, show) {
+  input.classList.toggle('invalid', show);
+  errorEl.hidden = !show;
+  if (show) {
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', errorEl.id);
+  } else {
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  }
+}
+
+function setNameError(show) {
+  setFieldError(nameInput, nameError, show);
+}
+
+// השדות המספריים שנבדקים לפני שמירה. הטווח נלקח מ-min ו-max שב-index.html
+const NUMBER_FIELDS = ['age', 'abv', 'price'];
+
+function setNumberError(field, show) {
+  setFieldError(form.elements[field], document.getElementById(`${field}-error`), show);
+}
+
+// האם המספר בטווח של השדה? שדה בלי max (כמו מחיר) לא מוגבל מלמעלה
+function inFieldRange(field, value) {
+  const { min, max } = form.elements[field];
+  const n = Number(value);
+  return Number.isFinite(n) && (min === '' || n >= Number(min)) && (max === '' || n <= Number(max));
+}
+
+// שדה ריק הוא תקין. badInput = הוקלד משהו שאינו מספר, למשל "-" (הדפדפן מחזיר אז ערך ריק)
+function isNumberFieldValid(field) {
+  const input = form.elements[field];
+  if (input.validity.badInput) return false;
+  return input.value === '' || inFieldRange(field, input.value);
+}
+
+// ההודעה נעלמת ברגע שמתחילים לתקן
+NUMBER_FIELDS.forEach(field => {
+  form.elements[field].addEventListener('input', () => setNumberError(field, false));
+});
+
 function setDateError(show) {
-  dateInput.classList.toggle('invalid', show);
-  dateError.hidden = !show;
+  setFieldError(dateInput, dateError, show);
 }
 
 function resetForm() {
@@ -109,8 +151,8 @@ function resetForm() {
   dateInput.value = today();
   scoreEmpty = false;
   scoreValue.textContent = scoreInput.value;
-  nameInput.classList.remove('invalid');
-  nameError.hidden = true;
+  setNameError(false);
+  NUMBER_FIELDS.forEach(field => setNumberError(field, false));
   setDateError(false);
   cancelAutofill();
 }
@@ -265,7 +307,9 @@ function renderRow(t) {
   if (openIds.has(t.id)) row.classList.add('is-open');
 
   const nameCell = el('td', 'cell-name');
-  nameCell.append(favButton(t), el('span', 'row-chevron', '▾'), t.name);
+  const nameText = el('span', 'bottle-name', t.name);
+  nameText.dir = 'auto'; // כיוון לפי שפת השם, כדי ששם ארוך באנגלית ייחתך בסופו ולא בתחילתו
+  nameCell.append(favButton(t), el('span', 'row-chevron', '▾'), nameText);
 
   const scoreCell = el('td', 'col-num');
   scoreCell.append(scoreBadge(t));
@@ -277,7 +321,7 @@ function renderRow(t) {
     el('td', 'col-num col-hide-sm', t.age || '–'),
     el('td', 'col-num col-hide-sm', t.abv ? `${t.abv}%` : '–'),
     scoreCell,
-    el('td', 'cell-date', t.date || '–')
+    el('td', 'cell-date col-hide-sm', t.date || '–')
   );
 
   row.addEventListener('click', () => toggleDetails(t, row));
@@ -297,13 +341,14 @@ function renderDetails(t) {
   const cell = el('td');
   cell.colSpan = 7;
 
-  // בטלפון עמודות המזקקה, האזור, הגיל והאלכוהול מוסתרות, ולכן הן מוצגות כאן
+  // בטלפון עמודות המזקקה, האזור, הגיל, האלכוהול והתאריך מוסתרות, ולכן הן מוצגות כאן
   const extra = el('div', 'sm-extra');
   const sub = [t.distillery, t.region].filter(Boolean).join(' · ');
   if (sub) extra.append(el('div', 'tasting-sub', sub));
   const chips = el('div', 'chips');
   if (t.age) chips.append(el('span', 'chip', `${t.age} שנים`));
   if (t.abv) chips.append(el('span', 'chip', `${t.abv}% אלכוהול`));
+  if (t.date) chips.append(el('span', 'chip', `תאריך: ${t.date}`));
   if (chips.children.length) extra.append(chips);
   if (extra.children.length) cell.append(extra);
 
@@ -858,6 +903,7 @@ function fillEmptyFields(values) {
     const input = form.elements[field];
     if (value && input && !input.value.trim()) {
       input.value = value;
+      if (NUMBER_FIELDS.includes(field)) setNumberError(field, false);
       filled++;
     }
   });
@@ -1179,10 +1225,9 @@ function cleanImported(raw) {
 
   if (!t.name) return null; // שם הבקבוק הוא חובה
 
-  ['age', 'abv'].forEach(field => {
-    if (t[field] && !Number.isFinite(Number(t[field]))) t[field] = '';
+  NUMBER_FIELDS.forEach(field => {
+    if (t[field] && !inFieldRange(field, t[field])) t[field] = ''; // לא מספר, או מחוץ לטווח
   });
-  if (t.price && !(Number(t.price) >= 0)) t.price = ''; // מחיר חייב להיות מספר, לא שלילי
   if (!CURRENCIES.includes(t.currency) || !t.price) t.currency = t.price ? CURRENCIES[0] : '';
   if (t.score !== '') {
     const n = Number(t.score);
@@ -1196,6 +1241,11 @@ function cleanImported(raw) {
     ? raw.createdAt
     : new Date().toISOString();
   return t;
+}
+
+// האם בטעימה שבקובץ היה גיל, אלכוהול או מחיר לא תקין, שהניקוי השאיר ריק?
+function lostNumber(raw, cleaned) {
+  return NUMBER_FIELDS.some(field => String(raw[field] ?? '').trim() !== '' && cleaned[field] === '');
 }
 
 function countText(n) {
@@ -1220,7 +1270,12 @@ async function importFromFile(file) {
     return;
   }
 
-  const incoming = rawList.map(cleanImported).filter(Boolean);
+  const withLost = new Set(); // טעימות שמספר לא תקין שלהן נשאר ריק
+  const incoming = rawList.map(raw => {
+    const t = cleanImported(raw);
+    if (t && lostNumber(raw, t)) withLost.add(t);
+    return t;
+  }).filter(Boolean);
   if (!incoming.length) {
     alert('לא נמצאו טעימות בקובץ.');
     return;
@@ -1242,6 +1297,8 @@ async function importFromFile(file) {
 
   let message = `בקובץ יש ${countText(incoming.length)}.`;
   if (skipped) message += `\nכבר נמצאות ביומן ולא יתווספו שוב: ${skipped}.`;
+  const lost = fresh.filter(t => withLost.has(t)).length;
+  if (lost) message += `\nגיל, אלכוהול או מחיר לא תקינים יישארו ריקים ב: ${countText(lost)}.`;
   message += `\n\nלהוסיף ${countText(fresh.length)} ליומן?`;
   if (!confirm(message)) return;
 
@@ -1364,8 +1421,7 @@ scoreInput.addEventListener('input', () => {
 
 nameInput.addEventListener('input', () => {
   if (nameInput.value.trim()) {
-    nameInput.classList.remove('invalid');
-    nameError.hidden = true;
+    setNameError(false);
   }
 });
 
@@ -1380,9 +1436,16 @@ form.addEventListener('submit', event => {
   if (!data.price) data.currency = ''; // בלי מחיר אין טעם לשמור מטבע
 
   if (!data.name) {
-    nameInput.classList.add('invalid');
-    nameError.hidden = false;
+    setNameError(true);
     nameInput.focus();
+    return;
+  }
+
+  // גיל, אלכוהול ומחיר: מסמנים את כל השדות השגויים, והסמן קופץ לראשון
+  const badNumbers = NUMBER_FIELDS.filter(field => !isNumberFieldValid(field));
+  NUMBER_FIELDS.forEach(field => setNumberError(field, badNumbers.includes(field)));
+  if (badNumbers.length) {
+    form.elements[badNumbers[0]].focus();
     return;
   }
 
