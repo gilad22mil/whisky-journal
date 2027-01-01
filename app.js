@@ -62,6 +62,9 @@ let editingId = null;
 // פס (range) לא יכול להיות ריק, אז בלי זה הטעימה הייתה מקבלת ציון שלא נתנו לה.
 let scoreEmpty = false;
 
+// "צילום" של הטופס כפי שנפתח, כדי לדעת אם הקלידו בו משהו מאז
+let formSnapshot = '';
+
 // לפי איזו עמודה ממיינים, ובאיזה כיוון (asc = עולה, desc = יורד)
 const sortState = { key: 'date', dir: 'desc' };
 // הכיוון שבו כל עמודה מתחילה בלחיצה הראשונה
@@ -155,6 +158,16 @@ function resetForm() {
   NUMBER_FIELDS.forEach(field => setNumberError(field, false));
   setDateError(false);
   cancelAutofill();
+  formSnapshot = formState();
+}
+
+// כל הערכים שבטופס עכשיו, כטקסט אחד שקל להשוות
+function formState() {
+  return JSON.stringify([...new FormData(form)]);
+}
+
+function hasUnsavedChanges() {
+  return !form.hidden && formState() !== formSnapshot;
 }
 
 // הוספת לוכסנים אוטומטית תוך כדי הקלדה: 16122026 → 16/12/2026
@@ -186,6 +199,9 @@ dateNative.addEventListener('change', () => {
 
 // פותח את הטופס. בלי טעימה – טעימה חדשה. עם טעימה – עריכה שלה.
 function openForm(tasting) {
+  // הטבלה זמינה גם כשהטופס פתוח – לא מוחקים בלי לשאול את מה שכבר הוקלד
+  if (hasUnsavedChanges() &&
+      !confirm('יש בטופס שינויים שלא נשמרו.\nלהמשיך ולמחוק אותם?')) return;
   resetForm();
   editingId = tasting ? tasting.id : null;
 
@@ -204,6 +220,7 @@ function openForm(tasting) {
     formTitle.textContent = 'טעימה חדשה';
     submitBtn.textContent = 'שמירה';
   }
+  formSnapshot = formState();
 
   form.hidden = false;
   homeActions.hidden = true;
@@ -1138,20 +1155,81 @@ function toggleApify() {
 
 const STORAGE_KEY = 'whisky-journal.tastings';
 
-function loadTastings() {
+// הטקסט השמור כפי שהחלון הזה קרא או כתב אותו לאחרונה.
+// אם באחסון יש משהו אחר – חלון אחר שינה את היומן.
+let lastRaw = null;
+
+// true כשיש באחסון נתונים פגומים שלא הצלחנו לגבות. אז לא שומרים, כדי לא לדרוס אותם.
+let saveBlocked = false;
+
+// הודעה על נתונים פגומים, שמוצגת אחרי שהיומן נטען
+let loadWarning = '';
+
+function readRaw() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (!Array.isArray(saved)) return [];
-    // מדלגים על פריטים פגומים (למשל null או טעימה בלי שם), כדי שלא יפילו את כל הדף
-    return saved.filter(t => t && typeof t === 'object' && typeof t.name === 'string');
+    return localStorage.getItem(STORAGE_KEY);
   } catch (e) {
-    return []; // נתונים פגומים או אחסון חסום – מתחילים מרשימה ריקה
+    return null; // האחסון חסום
   }
 }
 
-function saveTastings(tastings) {
+// הופך את הטקסט השמור לרשימה. damaged = משהו בו היה פגום
+function parseTastings(raw) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tastings));
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved)) return { items: [], damaged: true };
+    // מדלגים על פריטים פגומים (למשל null או טעימה בלי שם), כדי שלא יפילו את כל הדף
+    const items = saved.filter(t => t && typeof t === 'object' && typeof t.name === 'string');
+    return { items, damaged: items.length !== saved.length };
+  } catch (e) {
+    return { items: [], damaged: true };
+  }
+}
+
+function loadTastings() {
+  const raw = readRaw();
+  lastRaw = raw;
+  if (raw === null) return []; // עוד לא נשמר כלום
+  const { items, damaged } = parseTastings(raw);
+  if (damaged) backupDamaged(raw, items);
+  return items;
+}
+
+// שומר בצד את הטקסט המקורי לפני שהשמירה הבאה תדרוס אותו.
+// לכל גיבוי מפתח משלו, כדי שגיבוי חדש לא ימחק גיבוי קודם.
+function backupDamaged(raw, items) {
+  try {
+    localStorage.setItem(`${STORAGE_KEY}.backup-${new Date().toISOString()}`, raw);
+  } catch (e) {
+    saveBlocked = true;
+    loadWarning = 'חלק מהנתונים השמורים פגומים, ולא הצלחתי לגבות אותם.\n' +
+      'כדי לא למחוק אותם, היומן לא ישמור שינויים כרגע.';
+    return;
+  }
+  saveTastings(items); // האחסון תקין שוב, וההודעה לא תחזור בכל פתיחה
+  loadWarning = 'חלק מהנתונים השמורים היו פגומים, ולכן ייתכן שחסרות טעימות.\n' +
+    'שמרתי בדפדפן עותק של הנתונים המקוריים. כדי לא לאבד אותו, אל תנקה את נתוני הדפדפן.';
+}
+
+// אם חלון אחר (למשל האפליקציה המותקנת) שינה את היומן – טוענים את הרשימה החדשה,
+// כדי שהשמירה הבאה מכאן לא תמחק את מה שנוסף שם.
+function syncFromStorage() {
+  const raw = readRaw();
+  if (raw === null || raw === lastRaw) return;
+  const { items, damaged } = parseTastings(raw);
+  if (damaged) return; // לא מחליפים רשימה טובה בנתונים פגומים
+  lastRaw = raw;
+  items.forEach(t => { if (!t.id) t.id = makeId(); });
+  tastings.splice(0, tastings.length, ...items);
+  renderList();
+}
+
+function saveTastings(tastings) {
+  if (saveBlocked) return false;
+  try {
+    const raw = JSON.stringify(tastings);
+    localStorage.setItem(STORAGE_KEY, raw);
+    lastRaw = raw;
     return true;
   } catch (e) {
     return false; // למשל: מצב גלישה פרטית או אחסון מלא
@@ -1321,6 +1399,15 @@ if (tastings.some(t => !t.id)) {
 }
 updateScoreLabel(); // הדפדפן לפעמים זוכר את מיקום הפס מהביקור הקודם
 renderList();
+if (loadWarning) alert(loadWarning);
+
+// חלון אחר שמר: storage מגיע מיד, אבל לא לחלון ש"נרדם" ברקע.
+// לכן בודקים שוב גם כשחוזרים לחלון.
+window.addEventListener('storage', syncFromStorage);
+window.addEventListener('pageshow', syncFromStorage);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) syncFromStorage();
+});
 
 newBtn.addEventListener('click', () => openForm());
 cancelBtn.addEventListener('click', closeForm);

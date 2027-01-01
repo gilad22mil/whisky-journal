@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- האייקון של היומן: הכוס מכותרת הדף (עם קוביית הקרח בתוך הוויסקי), על רקע בצבעי הדף -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fcf4e6"/>
+      <stop offset="1" stop-color="#f0d9b2"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="translate(256 256) scale(6.4) translate(-32 -34)">
+    <path d="M14 10 h36 l-4 44 a4 4 0 0 1 -4 4 h-20 a4 4 0 0 1 -4 -4 z" fill="none" stroke="#a8601a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M16.6 30 h30.8 l-2.2 24 a2 2 0 0 1 -2 2 h-22.4 a2 2 0 0 1 -2 -2 z" fill="#d4892a" opacity="0.85"/>
+    <rect x="24" y="34" width="10" height="10" rx="1.5" fill="#f8ead2" opacity="0.6" transform="rotate(-12 29 39)"/>
+  </g>
+</svg>
