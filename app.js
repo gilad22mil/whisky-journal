@@ -167,6 +167,7 @@ function resetForm() {
   setDateError(false);
   resetAutofill();
   formSnapshot = formState();
+  clearDraft();
 }
 
 // כל הערכים שבטופס עכשיו, כטקסט אחד שקל להשוות
@@ -179,13 +180,24 @@ function hasUnsavedChanges() {
 }
 
 // הוספת לוכסנים אוטומטית תוך כדי הקלדה: 16122026 → 16/12/2026
-dateInput.addEventListener('input', () => {
+function addSlashes() {
   const digits = dateInput.value.replace(/\D/g, '').slice(0, 8);
   let out = digits.slice(0, 2);
   if (digits.length > 2) out += '/' + digits.slice(2, 4);
   if (digits.length > 4) out += '/' + digits.slice(4);
   dateInput.value = out;
-  if (toIso(out)) setDateError(false);
+}
+
+dateInput.addEventListener('input', () => {
+  // כשמתקנים ספרה באמצע לא מסדרים מחדש, כדי שהספרות לא יזוזו והסמן לא יקפוץ לסוף
+  if (dateInput.selectionStart === dateInput.value.length) addSlashes();
+  if (toIso(dateInput.value)) setDateError(false);
+});
+
+// ביציאה מהשדה: אם יש תאריך שלם (8 ספרות), מחזירים לוכסנים שנמחקו בתיקון
+dateInput.addEventListener('change', () => {
+  if (!toIso(dateInput.value) && dateInput.value.replace(/\D/g, '').length === 8) addSlashes();
+  if (toIso(dateInput.value)) setDateError(false);
 });
 
 // כפתור לוח השנה פותח את בורר התאריכים של הדפדפן
@@ -241,6 +253,13 @@ function closeForm() {
   form.hidden = true;
   homeActions.hidden = false;
   editingId = null;
+  clearDraft();
+}
+
+// כפתור "ביטול": שואל לפני שמוחקים טקסט שלא נשמר
+function cancelForm() {
+  if (hasUnsavedChanges() && !confirm('לסגור בלי לשמור?\nמה שהקלדת יימחק.')) return;
+  closeForm();
 }
 
 // יוצר אלמנט עם טקסט (textContent – בטוח מפני הזרקת HTML)
@@ -1516,6 +1535,67 @@ function saveTastings(tastings) {
   }
 }
 
+// ---------- טיוטה ----------
+// מה שהוקלד בטופס ועוד לא נשמר. כך הוא לא הולך לאיבוד אם הטלפון סוגר את היומן ברקע.
+
+const DRAFT_KEY = 'whisky-journal.draft';
+
+// הטיוטה שהחלון הזה כתב. כך לא מוחקים טיוטה של חלון אחר.
+let draftRaw = null;
+
+function saveDraft() {
+  if (form.hidden) return;
+  if (!hasUnsavedChanges()) {
+    clearDraft();
+    return;
+  }
+  const raw = JSON.stringify({ editingId, scoreEmpty, values: Object.fromEntries(new FormData(form)) });
+  try {
+    localStorage.setItem(DRAFT_KEY, raw);
+    draftRaw = raw;
+  } catch (e) {
+    // האחסון מלא או חסום. לא מציגים הודעה, כי היא הייתה קופצת בכל הקלדה
+  }
+}
+
+function clearDraft() {
+  if (draftRaw === null) return;
+  try {
+    if (localStorage.getItem(DRAFT_KEY) === draftRaw) localStorage.removeItem(DRAFT_KEY);
+  } catch (e) { /* האחסון חסום */ }
+  draftRaw = null;
+}
+
+// בפתיחת היומן: אם נשארה טיוטה, מציעים להמשיך ממנה
+function offerDraft() {
+  let draft;
+  try {
+    draftRaw = localStorage.getItem(DRAFT_KEY);
+    draft = JSON.parse(draftRaw);
+  } catch (e) { /* טיוטה פגומה, נמחקת למטה */ }
+  const values = draft && draft.values;
+  if (!values || typeof values !== 'object') {
+    clearDraft();
+    return;
+  }
+
+  const name = String(values.name ?? '').trim();
+  if (!confirm(`נשארה טעימה שלא נשמרה${name ? `: "${name}"` : ''}.\nלהמשיך למלא אותה?\n\n"ביטול" ימחק אותה.`)) {
+    clearDraft();
+    return;
+  }
+
+  // אם הטעימה שערכו נמחקה בינתיים, הטיוטה נפתחת כטעימה חדשה
+  openForm(tastings.find(t => t.id === draft.editingId));
+  FIELDS.forEach(field => {
+    if (typeof values[field] === 'string') form.elements[field].value = values[field];
+  });
+  if (!currencySelect.value) currencySelect.value = CURRENCIES[0];
+  scoreEmpty = draft.scoreEmpty === true;
+  scoreValue.textContent = scoreEmpty ? '–' : scoreInput.value;
+  saveDraft();
+}
+
 // מזהה ייחודי לכל טעימה, כדי לדעת איזו למחוק או לערוך
 function makeId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -1523,6 +1603,7 @@ function makeId() {
 
 function deleteTasting(id, name) {
   if (!confirm(`למחוק את הטעימה "${name}"?`)) return;
+  syncFromStorage(); // אולי חלון אחר שמר משהו בזמן שהשאלה הייתה פתוחה
   const index = tastings.findIndex(t => t.id === id);
   if (index !== -1) tastings.splice(index, 1);
   if (!saveTastings(tastings)) {
@@ -1577,7 +1658,7 @@ function cleanImported(raw) {
   FIELDS.forEach(field => {
     const value = raw[field];
     t[field] = typeof value === 'string' || typeof value === 'number'
-      ? String(value).trim().slice(0, 2000)
+      ? String(value).trim()
       : '';
   });
 
@@ -1660,7 +1741,10 @@ async function importFromFile(file) {
   message += `\n\nלהוסיף ${countText(fresh.length)} ליומן?`;
   if (!confirm(message)) return;
 
-  tastings.push(...fresh);
+  // אולי חלון אחר שמר משהו בזמן שהשאלה הייתה פתוחה
+  syncFromStorage();
+  const idsNow = new Set(tastings.map(t => t.id));
+  tastings.push(...fresh.filter(t => !idsNow.has(t.id)));
   if (!saveTastings(tastings)) {
     alert('לא הצלחתי לשמור בדפדפן. הטעימות יוצגו עכשיו, אבל ייעלמו ברענון.');
   }
@@ -1686,8 +1770,12 @@ if (loadWarning) alert(loadWarning);
 window.addEventListener('storage', syncFromStorage);
 window.addEventListener('pageshow', syncFromStorage);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) syncFromStorage();
+  if (document.hidden) saveDraft(); // עוברים לאפליקציה אחרת
+  else syncFromStorage();
 });
+window.addEventListener('pagehide', saveDraft);
+form.addEventListener('input', saveDraft);
+form.addEventListener('change', saveDraft);
 
 // עבודה בלי אינטרנט: מפעילים את sw.js, ששומר עותק של קובצי היומן.
 // זה אפשרי רק מכתובת אינטרנט, ולא כשפותחים את הקובץ בלחיצה כפולה.
@@ -1697,7 +1785,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 
 newBtn.addEventListener('click', () => openForm());
-cancelBtn.addEventListener('click', closeForm);
+cancelBtn.addEventListener('click', cancelForm);
 exportBtn.addEventListener('click', exportAll);
 importBtn.addEventListener('click', () => importFile.click());
 
@@ -1864,3 +1952,6 @@ form.addEventListener('submit', event => {
   const card = list.querySelector(`[data-id="${saved.id}"]`);
   if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 });
+
+// בסוף, אחרי שכל הכפתורים והשדות כבר מחוברים
+offerDraft();

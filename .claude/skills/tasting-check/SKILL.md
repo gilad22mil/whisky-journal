@@ -47,7 +47,7 @@ allowed-tools: Read, Grep, Glob
 
 ### 4. הנתונים נשמרים במפתח `whisky-journal.tastings`
 - ב-`app.js` מוצאים את המפתח של `localStorage` (בדרך כלל הקבוע `STORAGE_KEY`).
-- ✅ רק אם הערך הוא בדיוק `'whisky-journal.tastings'` וכל הקריאות ל-`localStorage.getItem/setItem` משתמשות בו (ולא במחרוזת אחרת שנכתבה ישירות). חריגים מותרים: מפתחות גיבוי שמתחילים ב-`STORAGE_KEY` ואחריו `.backup-`, ו-`removeItem` של `whisky-journal.apifyToken` הישן.
+- ✅ רק אם הערך הוא בדיוק `'whisky-journal.tastings'` וכל הקריאות ל-`localStorage.getItem/setItem` משתמשות בו (ולא במחרוזת אחרת שנכתבה ישירות). חריגים מותרים: מפתחות גיבוי שמתחילים ב-`STORAGE_KEY` ואחריו `.backup-`, המפתח `whisky-journal.draft` (הקבוע `DRAFT_KEY`) לטיוטה של טופס שלא נשמר, ו-`removeItem` של `whisky-journal.apifyToken` הישן.
 - ❌ אם המפתח שונה: מציינים את הערך הנוכחי ומזהירים: שינוי המפתח יגרום לטעימות שכבר שמורות בדפדפן "להיעלם" (הן יישארו במפתח הישן). תיקון בטוח צריך להעביר את הנתונים מהמפתח הישן לחדש בטעינה הראשונה.
 - הערה: המשתמש בחר ב-2026-12-23 להשאיר את המפתח הזה (ולא `whiskyJournal`), כדי לא לסכן טעימות שכבר שמורות.
 
