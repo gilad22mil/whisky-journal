@@ -1,5 +1,6 @@
 // יומן הוויסקי שלי – כל הקוד של העמוד
 
+const page = document.querySelector('.page');
 const homeActions = document.getElementById('home-actions');
 const newBtn = document.getElementById('new-tasting');
 const form = document.getElementById('tasting-form');
@@ -83,8 +84,14 @@ let formSnapshot = '';
 const MAX_PHOTOS = 3;
 // התמונות שבטופס עכשיו, אחרי הקטנה. כל איפוס של הטופס יוצר רשימה חדשה
 let formPhotos = [];
+// התמונות כפי שהן שמורות עכשיו, כדי לדעת אם שינו אותן בטופס
+let loadedPhotos = [];
 // true בזמן שמקטינים תמונות בשביל הטופס הנוכחי
 let photosBusy = false;
+// true בזמן שטוענים את התמונות השמורות של הטעימה שעורכים
+let photosLoading = false;
+// true כשהטעינה נכשלה. אז לא מאפשרים לשנות תמונות, כדי לא לדרוס את השמורות
+let photosLoadFailed = false;
 
 // לפי איזו עמודה ממיינים, ובאיזה כיוון (asc = עולה, desc = יורד)
 const sortState = { key: 'date', dir: 'desc' };
@@ -179,7 +186,7 @@ function resetForm() {
   NUMBER_FIELDS.forEach(field => setNumberError(field, false));
   setDateError(false);
   resetAutofill();
-  resetPhotos();
+  clearFormPhotos();
   formSnapshot = formState();
   clearDraft();
 }
@@ -190,7 +197,13 @@ function formState() {
 }
 
 function hasUnsavedChanges() {
-  return !form.hidden && (textChanged() || hasFormPhotos());
+  return !form.hidden && (textChanged() || photosChanged() || photosBusy);
+}
+
+// האם התמונות שבטופס שונות מהשמורות? (נוספה, הוסרה או החליפה מקום)
+function photosChanged() {
+  return formPhotos.length !== loadedPhotos.length ||
+    formPhotos.some((photo, i) => photo !== loadedPhotos[i]);
 }
 
 // יש בטופס תמונות, או תמונה שעוד בהכנה
@@ -246,8 +259,10 @@ function openForm(tasting) {
   // הטבלה זמינה גם כשהטופס פתוח – לא מוחקים בלי לשאול את מה שכבר הוקלד
   if (hasUnsavedChanges() &&
       !confirm('יש בטופס שינויים שלא נשמרו.\nלהמשיך ולמחוק אותם?')) return;
+  resetPhotos();
   resetForm();
   editingId = tasting ? tasting.id : null;
+  if (tasting) loadFormPhotos(tasting.id);
 
   if (tasting) {
     scoreEmpty = (tasting.score ?? '') === '';
@@ -1533,9 +1548,16 @@ function renderFormPhotos() {
     return item;
   }));
   photosCount.textContent = `${formPhotos.length} מתוך ${MAX_PHOTOS}`;
-  const locked = photosBusy || formPhotos.length >= MAX_PHOTOS;
+  const locked = photosLocked() || formPhotos.length >= MAX_PHOTOS;
   photoCameraBtn.disabled = locked;
   photoUploadBtn.disabled = locked;
+  submitBtn.disabled = photosBusy;    // שלא יישמרו רק חלק מהתמונות
+  clearBtn.disabled = photosLoading;  // אחרת התמונות היו מופיעות אחרי הניקוי
+}
+
+// מצבים שבהם אי אפשר להוסיף תמונות
+function photosLocked() {
+  return photosBusy || photosLoading || photosLoadFailed;
 }
 
 function removeFormPhoto(index) {
@@ -1547,16 +1569,48 @@ function removeFormPhoto(index) {
   (buttons[Math.min(index, buttons.length - 1)] || photoUploadBtn).focus();
 }
 
-function resetPhotos() {
+// מרוקן את התמונות מהטופס. השמורות יימחקו רק אם ילחצו אחר כך על "שמירה"
+function clearFormPhotos() {
   formPhotos = [];
   photosBusy = false; // הכנה שעוד רצה שייכת לטופס הקודם, והיא תיעצר לבד
-  setPhotoStatus('');
+  if (!photosLoadFailed) setPhotoStatus('');
+  renderFormPhotos();
+}
+
+// מתחיל טופס אחר: שוכח גם אילו תמונות היו שמורות
+function resetPhotos() {
+  loadedPhotos = [];
+  photosLoading = false;
+  photosLoadFailed = false;
+  clearFormPhotos();
+}
+
+// בעריכה: מביא לטופס את התמונות השמורות של הטעימה
+async function loadFormPhotos(id) {
+  const target = formPhotos;
+  photosLoading = true;
+  renderFormPhotos();
+
+  let photos = [];
+  let failed = false;
+  try {
+    photos = await getPhotos(id);
+  } catch (e) {
+    failed = true;
+  }
+  if (target !== formPhotos) return; // בינתיים עברו לטופס אחר
+
+  photosLoading = false;
+  photosLoadFailed = failed;
+  loadedPhotos = photos;
+  formPhotos = [...photos];
+  if (failed) setPhotoStatus('לא הצלחתי לטעון את התמונות השמורות. השמירה לא תשנה אותן.', true);
   renderFormPhotos();
 }
 
 // מקטין את הקבצים שנבחרו ומוסיף אותם לטופס, עד MAX_PHOTOS
 async function addPhotos(files) {
-  if (photosBusy || !files.length) return;
+  if (photosLocked() || !files.length) return;
   const target = formPhotos;
   let failed = 0;
   let skipped = 0;
@@ -1586,6 +1640,55 @@ async function addPhotos(files) {
   if (skipped) messages.push(`אפשר עד ${MAX_PHOTOS} תמונות, ולכן ` +
     (skipped === 1 ? 'קובץ אחד לא נוסף.' : `${skipped} קבצים לא נוספו.`));
   setPhotoStatus(messages.join(' '), messages.length > 0);
+}
+
+// ---------- שמירת התמונות (IndexedDB) ----------
+// ב-localStorage יש מקום רק לכ-5 מגה-בייט, ולכן התמונות נשמרות במחסן הגדול של הדפדפן.
+// לכל טעימה עם תמונות יש רשומה אחת: { tastingId, photos: [תמונה, ...] }
+
+const PHOTO_DB = 'whisky-journal';
+const PHOTO_STORE = 'photos';
+
+function openPhotoDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(PHOTO_DB, 1);
+    // רץ רק בפעם הראשונה, כשהמחסן עוד לא קיים
+    request.onupgradeneeded = () => request.result.createObjectStore(PHOTO_STORE, { keyPath: 'tastingId' });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+// מבצע פעולה אחת במחסן, ומסתיים רק אחרי שהיא באמת נשמרה
+async function withPhotoStore(mode, action) {
+  const db = await openPhotoDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(PHOTO_STORE, mode);
+      const request = action(transaction.objectStore(PHOTO_STORE));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onerror = transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function getPhotos(tastingId) {
+  const record = await withPhotoStore('readonly', store => store.get(tastingId));
+  return record ? record.photos : [];
+}
+
+// מחליף את כל התמונות של הטעימה. רשימה ריקה מוחקת את הרשומה
+async function putPhotos(tastingId, photos) {
+  if (!photos.length) return deletePhotos(tastingId);
+  await withPhotoStore('readwrite', store => store.put({ tastingId, photos }));
+  // מבקשים מהדפדפן לא לפנות את הנתונים לבד כשחסר מקום. הוא רשאי לסרב
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+async function deletePhotos(tastingId) {
+  await withPhotoStore('readwrite', store => store.delete(tastingId));
 }
 
 // ---------- שמירה קבועה בדפדפן (localStorage) ----------
@@ -1744,7 +1847,10 @@ function deleteTasting(id, name) {
   syncFromStorage(); // אולי חלון אחר שמר משהו בזמן שהשאלה הייתה פתוחה
   const index = tastings.findIndex(t => t.id === id);
   if (index !== -1) tastings.splice(index, 1);
-  if (!saveTastings(tastings)) {
+  if (saveTastings(tastings)) {
+    // אם מחיקת התמונות נכשלה הן רק תופסות מקום, ולכן אין צורך בהודעה
+    deletePhotos(id).catch(() => {});
+  } else {
     alert('לא הצלחתי לעדכן את השמירה בדפדפן. הטעימה עלולה לחזור אחרי רענון.');
   }
   openIds.delete(id);
@@ -2048,8 +2154,9 @@ nameInput.addEventListener('input', () => {
   handleNameChange();
 });
 
-form.addEventListener('submit', event => {
+form.addEventListener('submit', async event => {
   event.preventDefault();
+  if (photosBusy || page.inert) return; // תמונה עוד בהכנה, או שכבר שומרים
 
   const data = Object.fromEntries(
     [...new FormData(form)].map(([key, value]) => [key, String(value).trim()])
@@ -2079,14 +2186,34 @@ form.addEventListener('submit', event => {
     return;
   }
 
-  const index = editingId ? tastings.findIndex(t => t.id === editingId) : -1;
+  // טעימה חדשה, או כזו שנמחקה בזמן העריכה, מקבלת מזהה חדש
+  const isNew = !tastings.some(t => t.id === editingId);
+  const id = isNew ? makeId() : editingId;
+
+  // קודם התמונות: אם הן נכשלות הטופס נשאר פתוח, ושום דבר לא הולך לאיבוד
+  if (photosChanged() || (isNew && formPhotos.length)) {
+    page.inert = true; // נועל את הדף לרגע, כדי שלחיצה נוספת לא תשמור פעמיים
+    try {
+      await putPhotos(id, formPhotos);
+    } catch (e) {
+      page.inert = false;
+      alert('לא הצלחתי לשמור את התמונות, ולכן הטעימה עוד לא נשמרה.\n' +
+        'אפשר לנסות שוב, או לבטל את השינוי בתמונות ולשמור רק את הטקסט.');
+      submitBtn.focus();
+      return;
+    }
+    page.inert = false;
+    syncFromStorage(); // אולי חלון אחר שמר משהו בזמן שחיכינו
+  }
+
+  const index = tastings.findIndex(t => t.id === id);
   let saved;
   if (index !== -1) {
     // עריכה: מחליפים את הטעימה הקיימת ושומרים על המזהה ועל זמן ההוספה
     saved = { ...tastings[index], ...data };
     tastings[index] = saved;
   } else {
-    saved = { ...data, id: makeId(), createdAt: new Date().toISOString() };
+    saved = { ...data, id, createdAt: new Date().toISOString() };
     tastings.push(saved);
   }
 
