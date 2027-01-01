@@ -46,7 +46,15 @@ const chartTooltip = document.getElementById('chart-tooltip');
 const regionTable = document.getElementById('region-table');
 const autofillBtn = document.getElementById('autofill-btn');
 const autofillStatus = document.getElementById('autofill-status');
-const apifyBtn = document.getElementById('apify-btn');
+const chatBtn = document.getElementById('chat-btn');
+const chatHelp = document.getElementById('chat-help');
+const chatCopyBtn = document.getElementById('chat-copy-btn');
+const chatAnswer = document.getElementById('chat-answer');
+const chatReadBtn = document.getElementById('chat-read-btn');
+const chatStatus = document.getElementById('chat-status');
+const chatPreview = document.getElementById('chat-preview');
+const chatDetails = document.getElementById('chat-details');
+const chatFillBtn = document.getElementById('chat-fill-btn');
 const currencySelect = document.getElementById('f-currency');
 
 // שדות הטופס בלבד (לפי ה-name שלהם). favorite, id ו-createdAt נשמרים בטעימה בנפרד,
@@ -157,7 +165,7 @@ function resetForm() {
   setNameError(false);
   NUMBER_FIELDS.forEach(field => setNumberError(field, false));
   setDateError(false);
-  cancelAutofill();
+  resetAutofill();
   formSnapshot = formState();
 }
 
@@ -229,7 +237,7 @@ function openForm(tasting) {
 }
 
 function closeForm() {
-  cancelAutofill(); // אם חיפוש עוד רץ – התוצאה שלו כבר לא תמלא כלום
+  resetAutofill();
   form.hidden = true;
   homeActions.hidden = false;
   editingId = null;
@@ -794,8 +802,53 @@ function formatPrice(t) {
 
 // ---------- מילוי אוטומטי: קטלוג מובנה ----------
 
+// מותגים שאי אפשר להבין מהקטלוג לבדו: [מותג, מזקקה, שם המותג בעברית אם הוא שונה מהמזקקה].
+// בזכותם גם בקבוק שלא בקטלוג, כמו "Springbank 18", מקבל מזקקה ואזור.
+const BRANDS = [
+  ['Ardnamurchan', 'ארדנמורכן'],
+  ['Armorik', 'ארמוריק'],
+  ['Ballantine\'s', 'בלנטיין\'ס'],
+  ['Ballechin', 'אדראדור', 'באלכין'],
+  ['Bladnoch', 'בלדנוך'],
+  ['Blanton\'s', 'באפלו טרייס', 'בלנטונס'],
+  ['Bruichladdich', 'ברוכלאדי'],
+  ['Buffalo Trace', 'באפלו טרייס'],
+  ['Connemara', 'קונמרה'],
+  ['Cotswolds', 'קוטסוולדס'],
+  ['Drumshanbo', 'דרמשנבו'],
+  ['Eagle Rare', 'באפלו טרייס', 'איגל רייר'],
+  ['Edradour', 'אדראדור'],
+  ['Elijah Craig', 'הבן היל', 'אלייז\'ה קרייג'],
+  ['Evan Williams', 'הבן היל', 'אוון וויליאמס'],
+  ['Filey Bay', 'פיילי ביי'],
+  ['Gentleman Jack', 'ג\'ק דניאלס', 'ג\'נטלמן ג\'ק'],
+  ['Golani', 'מזקקת רמת הגולן'],
+  ['Hazelburn', 'ספרינגבנק', 'הייזלברן'],
+  ['Hibiki', 'היביקי'],
+  ['Inchmurrin', 'לוך לומונד', 'אינצ\'מורין'],
+  ['Indri', 'אינדרי'],
+  ['Jack Daniel\'s', 'ג\'ק דניאלס'],
+  ['Jim Beam', 'ג\'ים בים'],
+  ['Knob Creek', 'ג\'ים בים', 'נוב קריק'],
+  ['Lagg', 'לאג'],
+  ['Ledaig', 'טוברמורי', 'לדאיג'],
+  ['Loch Lomond', 'לוך לומונד'],
+  ['Longrow', 'ספרינגבנק', 'לונגרו'],
+  ['Octomore', 'ברוכלאדי', 'אוקטומור'],
+  ['Paul John', 'פול ג\'ון'],
+  ['Port Charlotte', 'ברוכלאדי', 'פורט שרלוט'],
+  ['Powers', 'פאוורס'],
+  ['Springbank', 'ספרינגבנק'],
+  ['Starward', 'סטארווארד'],
+  ['Suntory', 'סאנטורי'],
+  ['Tobermory', 'טוברמורי'],
+  ['Tullamore', 'טולמור'],
+  ['Wolfburn', 'וולפברן']
+].map(([name, distillery, hebrew = distillery]) => ({ words: tokens(name), distillery, hebrew }));
+
 // בקבוקים מוכרים: [שם, מזקקה, אזור, גיל, אחוז אלכוהול, סוג חבית, כינויים נוספים]
 // הנתונים מהמהדורה הרגילה של כל בקבוק; במהדורות מסוימות הם יכולים להשתנות מעט.
+// שדה ריק = לא ידוע או משתנה בין מהדורות, ואז הוא נשאר למילוי ידני.
 const CATALOG = [
   // איילה
   ['Ardbeg 10', 'ארדבג', 'איילה', '10', '46', 'בורבון'],
@@ -809,6 +862,26 @@ const CATALOG = [
   ['Bunnahabhain 12', 'בונהאבן', 'איילה', '12', '46.3', 'בורבון + שרי'],
   ['Kilchoman Machir Bay', 'קילחומן', 'איילה', '', '46', 'בורבון + שרי'],
   ['Bruichladdich The Classic Laddie', 'ברוכלאדי', 'איילה', '', '50', 'בורבון', ['classic laddie']],
+  ['Ardbeg An Oa', 'ארדבג', 'איילה', '', '46.6', ''],
+  ['Ardbeg Corryvreckan', 'ארדבג', 'איילה', '', '57.1', ''],
+  ['Ardbeg Wee Beastie', 'ארדבג', 'איילה', '', '47.4', ''],
+  ['Ardnahoe Inaugural Release', 'ארדנהו', 'איילה', '', '50', ''],
+  ['Ardnahoe Infinite Loch', 'ארדנהו', 'איילה', '', '50', ''],
+  ['Bowmore 12 Sherry Oak', 'בומור', 'איילה', '12', '40', 'שרי'],
+  ['Bowmore 15', 'בומור', 'איילה', '15', '43', ''],
+  ['Bowmore 15 Sherry Oak', 'בומור', 'איילה', '15', '43', 'שרי'],
+  ['Bowmore 18', 'בומור', 'איילה', '18', '43', ''],
+  ['Bruichladdich Islay Barley', 'ברוכלאדי', 'איילה', '', '50', ''],
+  ['Bunnahabhain 18', 'בונהאבן', 'איילה', '18', '46.3', 'בורבון + שרי'],
+  ['Bunnahabhain Stiuireadair', 'בונהאבן', 'איילה', '', '46.3', 'שרי'],
+  ['Bunnahabhain Toiteach A Dha', 'בונהאבן', 'איילה', '', '46.3', ''],
+  ['Caol Ila Moch', 'קאול אילה', 'איילה', '', '43', 'בורבון'],
+  ['Kilchoman Sanaig', 'קילחומן', 'איילה', '', '46', 'שרי'],
+  ['Lagavulin Distillers Edition', 'לגבולין', 'איילה', '', '', ''],
+  ['Laphroaig 10 Cask Strength', 'לפרויג', 'איילה', '10', '', ''],
+  ['Laphroaig Lore', 'לפרויג', 'איילה', '', '', ''],
+  ['Laphroaig Select', 'לפרויג', 'איילה', '', '40', ''],
+  ['Port Charlotte 10', 'ברוכלאדי', 'איילה', '10', '50', 'בורבון + יין'],
   // ספייסייד
   ['Glenfiddich 12', 'גלנפידיך', 'ספייסייד', '12', '40', 'בורבון + שרי'],
   ['Glenfiddich 15 Solera', 'גלנפידיך', 'ספייסייד', '15', '40', 'בורבון + שרי', ['glenfiddich 15']],
@@ -823,6 +896,49 @@ const CATALOG = [
   ['GlenAllachie 12', 'גלנאלאכי', 'ספייסייד', '12', '46', 'שרי'],
   ['Mortlach 12', 'מורטלאך', 'ספייסייד', '12', '43.4', 'בורבון + שרי'],
   ['Cardhu 12', 'קארדו', 'ספייסייד', '12', '40', 'בורבון'],
+  ['Aberlour 16', 'אברלאואר', 'ספייסייד', '16', '40', ''],
+  ['Aberlour 18', 'אברלאואר', 'ספייסייד', '18', '43', ''],
+  ['Aberlour A\'bunadh', 'אברלאואר', 'ספייסייד', '', '', ''],
+  ['Aberlour Casg Annamh', 'אברלאואר', 'ספייסייד', '', '48', ''],
+  ['BenRiach The Original Ten', 'בנריאך', 'ספייסייד', '10', '43', '', ['benriach 10']],
+  ['BenRiach The Smoky Ten', 'בנריאך', 'ספייסייד', '10', '46', '', ['benriach smoky 10']],
+  ['BenRiach The Twelve', 'בנריאך', 'ספייסייד', '12', '46', '', ['benriach 12']],
+  ['BenRiach The Smoky Twelve', 'בנריאך', 'ספייסייד', '12', '46', '', ['benriach smoky 12']],
+  ['BenRiach The Sixteen', 'בנריאך', 'ספייסייד', '16', '43', '', ['benriach 16']],
+  ['BenRiach The Twenty One', 'בנריאך', 'ספייסייד', '21', '46', '', ['benriach 21']],
+  ['Benrinnes 15 Flora & Fauna', 'בנרינס', 'ספייסייד', '15', '43', 'שרי', ['benrinnes 15']],
+  ['Benromach 10', 'בנרומאך', 'ספייסייד', '10', '', ''],
+  ['Benromach 15', 'בנרומאך', 'ספייסייד', '15', '43', 'בורבון + שרי'],
+  ['Cragganmore 12', 'קראגנמור', 'ספייסייד', '12', '40', 'בורבון'],
+  ['Craigellachie 13', 'קרייגלאכי', 'ספייסייד', '13', '46', ''],
+  ['Craigellachie 17', 'קרייגלאכי', 'ספייסייד', '17', '46', ''],
+  ['Dailuaine 16 Flora & Fauna', 'דאלוויין', 'ספייסייד', '16', '43', 'שרי', ['dailuaine 16']],
+  ['Glen Grant 12', 'גלן גרנט', 'ספייסייד', '12', '43', ''],
+  ['Glen Grant The Major\'s Reserve', 'גלן גרנט', 'ספייסייד', '', '40', ''],
+  ['Glen Moray Classic', 'גלן מוריי', 'ספייסייד', '', '40', ''],
+  ['Glen Moray 12', 'גלן מוריי', 'ספייסייד', '12', '40', ''],
+  ['Glen Moray 15', 'גלן מוריי', 'ספייסייד', '15', '40', ''],
+  ['GlenAllachie 15', 'גלנאלאכי', 'ספייסייד', '15', '46', 'שרי'],
+  ['GlenAllachie 18', 'גלנאלאכי', 'ספייסייד', '18', '46', 'שרי'],
+  ['Glenburgie 15', 'גלנבורגי', 'ספייסייד', '15', '40', ''],
+  ['Glenfarclas 15', 'גלנפארקלס', 'ספייסייד', '15', '46', ''],
+  ['Glenfiddich 18', 'גלנפידיך', 'ספייסייד', '18', '40', '', ['glenfiddich 18 small batch reserve']],
+  ['Glenfiddich Fire & Cane', 'גלנפידיך', 'ספייסייד', '', '43', ''],
+  ['Glenfiddich IPA', 'גלנפידיך', 'ספייסייד', '', '43', '', ['glenfiddich ipa experiment']],
+  ['Knockando 12', 'נוקנדו', 'ספייסייד', '12', '43', 'בורבון'],
+  ['Linkwood 12 Flora & Fauna', 'לינקווד', 'ספייסייד', '12', '43', 'בורבון', ['linkwood 12']],
+  ['Macallan 15 Double Cask', 'מקאלן', 'ספייסייד', '15', '43', 'שרי'],
+  ['Macallan 18 Double Cask', 'מקאלן', 'ספייסייד', '18', '43', 'שרי'],
+  ['Macallan 18 Sherry Oak', 'מקאלן', 'ספייסייד', '18', '43', 'שרי'],
+  ['Mortlach 16', 'מורטלאך', 'ספייסייד', '16', '43.4', 'שרי'],
+  ['The Singleton of Dufftown 12', 'דאפטאון', 'ספייסייד', '12', '40', '', ['singleton 12', 'singleton dufftown 12']],
+  ['The Singleton of Dufftown 15', 'דאפטאון', 'ספייסייד', '15', '40', '', ['singleton 15', 'singleton dufftown 15']],
+  ['The Singleton of Dufftown 18', 'דאפטאון', 'ספייסייד', '18', '40', '', ['singleton 18', 'singleton dufftown 18']],
+  ['Tamdhu 12', 'טאמדו', 'ספייסייד', '12', '43', ''],
+  ['Tamdhu 15', 'טאמדו', 'ספייסייד', '15', '46', 'שרי'],
+  ['Tamdhu 18', 'טאמדו', 'ספייסייד', '18', '46', 'שרי'],
+  ['Tomintoul 10', 'טומינטול', 'ספייסייד', '10', '40', 'בורבון'],
+  ['Tomintoul 16', 'טומינטול', 'ספייסייד', '16', '40', 'בורבון'],
   // היילנדס
   ['Glenmorangie Original', 'גלנמורנג\'י', 'היילנדס', '10', '40', 'בורבון', ['glenmorangie 10']],
   ['Glenmorangie Lasanta', 'גלנמורנג\'י', 'היילנדס', '12', '43', 'בורבון + שרי'],
@@ -832,6 +948,43 @@ const CATALOG = [
   ['Clynelish 14', 'קליינליש', 'היילנדס', '14', '46', 'בורבון'],
   ['GlenDronach 12', 'גלנדרונאך', 'היילנדס', '12', '43', 'שרי'],
   ['Old Pulteney 12', 'אולד פולטני', 'היילנדס', '12', '40', 'בורבון'],
+  ['Aberfeldy 12', 'אברפלדי', 'היילנדס', '12', '40', ''],
+  ['Aberfeldy 16', 'אברפלדי', 'היילנדס', '16', '40', ''],
+  ['Aberfeldy 21', 'אברפלדי', 'היילנדס', '21', '40', ''],
+  ['Ardnamurchan AD/', 'ארדנמורכן', 'היילנדס', '', '46.8', ''],
+  ['Balblair 12', 'בלבלייר', 'היילנדס', '12', '46', ''],
+  ['Ballechin 10', 'אדראדור', 'היילנדס', '10', '46', ''],
+  ['Ben Nevis 10', 'בן נוויס', 'היילנדס', '10', '46', ''],
+  ['Blair Athol 12 Flora & Fauna', 'בלייר את\'ול', 'היילנדס', '12', '43', 'שרי', ['blair athol 12']],
+  ['Dalwhinnie 15', 'דאלוויני', 'היילנדס', '15', '43', 'בורבון'],
+  ['Dalwhinnie Winter\'s Gold', 'דאלוויני', 'היילנדס', '', '43', 'בורבון'],
+  ['Deanston 12', 'דינסטון', 'היילנדס', '12', '46.3', 'בורבון'],
+  ['Deanston 18', 'דינסטון', 'היילנדס', '18', '46.3', 'בורבון'],
+  ['Deanston Virgin Oak', 'דינסטון', 'היילנדס', '', '46.3', ''],
+  ['Edradour 10', 'אדראדור', 'היילנדס', '10', '', ''],
+  ['Fettercairn 12', 'פטרקיירן', 'היילנדס', '12', '40', ''],
+  ['Fettercairn 16', 'פטרקיירן', 'היילנדס', '16', '46.4', ''],
+  ['Glen Garioch 12', 'גלן גירי', 'היילנדס', '12', '48', ''],
+  ['Glen Garioch Founder\'s Reserve', 'גלן גירי', 'היילנדס', '', '48', '', ['glen garioch 1797 founders reserve']],
+  ['Glencadam 10', 'גלנקדם', 'היילנדס', '10', '46', 'בורבון'],
+  ['Glencadam 13', 'גלנקדם', 'היילנדס', '13', '46', 'בורבון'],
+  ['Glencadam 15', 'גלנקדם', 'היילנדס', '15', '46', 'בורבון'],
+  ['GlenDronach 15 Revival', 'גלנדרונאך', 'היילנדס', '15', '46', '', ['glendronach 15']],
+  ['Glenglassaugh 12', 'גלנגלאסו', 'היילנדס', '12', '45', ''],
+  ['Glenglassaugh Portsoy', 'גלנגלאסו', 'היילנדס', '', '49.1', ''],
+  ['Glenglassaugh Sandend', 'גלנגלאסו', 'היילנדס', '', '50.5', ''],
+  ['Glengoyne 12', 'גלנגוין', 'היילנדס', '12', '43', 'שרי'],
+  ['Glengoyne 15', 'גלנגוין', 'היילנדס', '15', '43', ''],
+  ['Glenmorangie 18', 'גלנמורנג\'י', 'היילנדס', '18', '43', ''],
+  ['Glenmorangie Nectar d\'Or', 'גלנמורנג\'י', 'היילנדס', '', '46', 'יין'],
+  ['Glenmorangie Signet', 'גלנמורנג\'י', 'היילנדס', '', '46', ''],
+  ['Glenturret 12', 'גלנטורט', 'היילנדס', '12', '46', ''],
+  ['Inchmurrin 12', 'לוך לומונד', 'היילנדס', '12', '46', ''],
+  ['Loch Lomond 12', 'לוך לומונד', 'היילנדס', '12', '46', 'בורבון'],
+  ['Oban Distillers Edition', 'אובן', 'היילנדס', '', '43', 'שרי'],
+  ['Royal Lochnagar 12', 'רויאל לוכנגר', 'היילנדס', '12', '43', 'בורבון + שרי'],
+  ['Tomatin 12', 'טומאטין', 'היילנדס', '12', '43', 'בורבון + שרי'],
+  ['Wolfburn Aurora', 'וולפברן', 'היילנדס', '', '46', ''],
   // האיים
   ['Talisker 10', 'טליסקר', 'האיים', '10', '45.8', 'בורבון'],
   ['Talisker Storm', 'טליסקר', 'האיים', '', '45.8', 'בורבון'],
@@ -839,15 +992,47 @@ const CATALOG = [
   ['Highland Park 18', 'היילנד פארק', 'האיים', '18', '43', 'שרי'],
   ['Arran 10', 'ארן', 'האיים', '10', '46', 'בורבון + שרי'],
   ['Jura 10', 'ג\'ורה', 'האיים', '10', '40', 'בורבון + שרי'],
+  ['Arran 14', 'ארן', 'האיים', '14', '46', 'בורבון + שרי'],
+  ['Arran Barrel Reserve', 'ארן', 'האיים', '', '43', 'בורבון'],
+  ['Arran Quarter Cask', 'ארן', 'האיים', '', '56.2', 'בורבון'],
+  ['Arran Sherry Cask', 'ארן', 'האיים', '', '55.8', 'שרי'],
+  ['Highland Park 15', 'היילנד פארק', 'האיים', '15', '44', 'בורבון + שרי'],
+  ['Lagg Kilmory Edition', 'לאג', 'האיים', '', '46', 'בורבון'],
+  ['Ledaig 10', 'טוברמורי', 'האיים', '10', '46.3', 'בורבון'],
+  ['Ledaig 18', 'טוברמורי', 'האיים', '18', '46.3', ''],
+  ['Talisker 18', 'טליסקר', 'האיים', '18', '45.8', ''],
+  ['Talisker Port Ruighe', 'טליסקר', 'האיים', '', '45.8', 'פורט'],
+  ['Talisker Skye', 'טליסקר', 'האיים', '', '45.8', ''],
+  ['Tobermory 12', 'טוברמורי', 'האיים', '12', '46.3', ''],
   // לואלנדס
   ['Glenkinchie 12', 'גלנקינצ\'י', 'לואלנדס', '12', '43', 'בורבון'],
   ['Auchentoshan American Oak', 'אוכנטושן', 'לואלנדס', '', '40', 'בורבון'],
   ['Auchentoshan Three Wood', 'אוכנטושן', 'לואלנדס', '', '43', 'בורבון + שרי'],
+  ['Auchentoshan 12', 'אוכנטושן', 'לואלנדס', '12', '40', ''],
+  ['Bladnoch Vinaya', 'בלדנוך', 'לואלנדס', '', '46.7', ''],
   // קמפבלטאון
   ['Springbank 10', 'ספרינגבנק', 'קמפבלטאון', '10', '46', 'בורבון + שרי'],
   ['Springbank 15', 'ספרינגבנק', 'קמפבלטאון', '15', '46', 'שרי'],
   ['Glen Scotia Double Cask', 'גלן סקוטיה', 'קמפבלטאון', '', '46', 'בורבון + שרי'],
   ['Kilkerran 12', 'קילקרן', 'קמפבלטאון', '12', '46', 'בורבון + שרי'],
+  ['Glen Scotia 15', 'גלן סקוטיה', 'קמפבלטאון', '15', '46', ''],
+  ['Glen Scotia 18', 'גלן סקוטיה', 'קמפבלטאון', '18', '46', ''],
+  ['Glen Scotia Campbeltown Harbour', 'גלן סקוטיה', 'קמפבלטאון', '', '40', ''],
+  ['Hazelburn 10', 'ספרינגבנק', 'קמפבלטאון', '10', '', ''],
+  ['Longrow Peated', 'ספרינגבנק', 'קמפבלטאון', '', '46', '', ['longrow']],
+  // בלנדים סקוטיים
+  ['Ballantine\'s Finest', 'בלנטיין\'ס', 'סקוטלנד', '', '40', '', ['ballantines']],
+  ['Chivas Regal 12', 'שיבאס ריגל', 'סקוטלנד', '12', '40', ''],
+  ['Cutty Sark', 'קאטי סארק', 'סקוטלנד', '', '40', ''],
+  ['Cutty Sark Prohibition', 'קאטי סארק', 'סקוטלנד', '', '50', ''],
+  ['Johnnie Walker Red Label', 'ג\'וני ווקר', 'סקוטלנד', '', '40', ''],
+  ['Johnnie Walker Black Label', 'ג\'וני ווקר', 'סקוטלנד', '12', '40', '', ['johnnie walker black label 12', 'johnnie walker black']],
+  ['Johnnie Walker Double Black', 'ג\'וני ווקר', 'סקוטלנד', '', '40', ''],
+  ['Johnnie Walker Green Label', 'ג\'וני ווקר', 'סקוטלנד', '15', '', '', ['johnnie walker green label 15', 'johnnie walker green']],
+  ['Johnnie Walker Gold Label Reserve', 'ג\'וני ווקר', 'סקוטלנד', '', '40', '', ['johnnie walker gold label']],
+  ['Johnnie Walker 18', 'ג\'וני ווקר', 'סקוטלנד', '18', '40', ''],
+  ['Johnnie Walker Blue Label', 'ג\'וני ווקר', 'סקוטלנד', '', '40', ''],
+  ['Monkey Shoulder', 'מאנקי שולדר', 'סקוטלנד', '', '', ''],
   // יפן
   ['Yamazaki 12', 'יאמאזאקי', 'יפן', '12', '43', 'בורבון + שרי + מיזונרה'],
   ['Hakushu 12', 'האקושו', 'יפן', '12', '43', 'בורבון + שרי'],
@@ -855,62 +1040,189 @@ const CATALOG = [
   ['Nikka From the Barrel', 'ניקה', 'יפן', '', '51.4', ''],
   ['Nikka Coffey Grain', 'ניקה', 'יפן', '', '45', 'בורבון'],
   ['Yoichi Single Malt', 'יואיצ\'י', 'יפן', '', '45', '', ['yoichi']],
+  ['Akashi Blended', 'אקאשי', 'יפן', '', '40', '', ['akashi']],
+  ['Akashi Single Malt', 'אקאשי', 'יפן', '', '46', ''],
+  ['Hakushu Distiller\'s Reserve', 'האקושו', 'יפן', '', '43', ''],
+  ['Miyagikyo Single Malt', 'מיאגיקיו', 'יפן', '', '45', ''],
+  ['Nikka Coffey Malt', 'ניקה', 'יפן', '', '45', ''],
+  ['Nikka Days', 'ניקה', 'יפן', '', '40', ''],
+  ['Suntory Toki', 'סאנטורי', 'יפן', '', '43', '', ['toki']],
+  ['Yamazaki Distiller\'s Reserve', 'יאמאזאקי', 'יפן', '', '43', ''],
   // ישראל
   ['M&H Classic', 'מילק אנד האני', 'ישראל', '', '46', 'בורבון + יין', ['milk honey classic', 'milk and honey classic']],
   ['M&H Elements Sherry', 'מילק אנד האני', 'ישראל', '', '46', 'שרי', ['milk honey sherry', 'milk and honey sherry']],
   ['Golani Two Grain', 'מזקקת רמת הגולן', 'ישראל', '', '40', ''],
+  ['M&H Elements Peated', 'מילק אנד האני', 'ישראל', '', '46', '', ['milk honey peated', 'milk and honey peated']],
+  ['M&H Elements Red Wine', 'מילק אנד האני', 'ישראל', '', '46', 'בורבון + יין', ['milk honey red wine', 'milk and honey red wine']],
   // אירלנד
   ['Jameson', 'ג\'יימסון', 'אירלנד', '', '40', 'בורבון + שרי'],
   ['Redbreast 12', 'רדברסט', 'אירלנד', '12', '40', 'בורבון + שרי'],
   ['Green Spot', 'גרין ספוט', 'אירלנד', '', '40', 'בורבון + שרי'],
   ['Teeling Small Batch', 'טילינג', 'אירלנד', '', '46', 'רום'],
+  ['Bushmills Original', 'בושמילס', 'אירלנד', '', '40', ''],
+  ['Bushmills Black Bush', 'בושמילס', 'אירלנד', '', '40', '', ['black bush']],
+  ['Bushmills 10', 'בושמילס', 'אירלנד', '10', '40', ''],
+  ['Bushmills 16', 'בושמילס', 'אירלנד', '16', '40', ''],
+  ['Bushmills 21', 'בושמילס', 'אירלנד', '21', '40', ''],
+  ['Connemara Peated', 'קונמרה', 'אירלנד', '', '40', '', ['connemara']],
+  ['Drumshanbo Single Pot Still', 'דרמשנבו', 'אירלנד', '', '43', ''],
+  ['Powers John\'s Lane 12', 'פאוורס', 'אירלנד', '12', '46', '', ['powers johns lane']],
+  ['Redbreast 15', 'רדברסט', 'אירלנד', '15', '46', ''],
+  ['Teeling Single Grain', 'טילינג', 'אירלנד', '', '46', ''],
+  ['Tullamore D.E.W.', 'טולמור', 'אירלנד', '', '', '', ['tullamore dew']],
+  ['Yellow Spot 12', 'ילו ספוט', 'אירלנד', '12', '46', '', ['yellow spot']],
   // ארה״ב
   ['Buffalo Trace', 'באפלו טרייס', 'ארה״ב', '', '45', 'אלון אמריקאי חדש'],
   ['Maker\'s Mark', 'מייקרס מארק', 'ארה״ב', '', '45', 'אלון אמריקאי חדש', ['makers mark']],
   ['Woodford Reserve', 'וודפורד ריזרב', 'ארה״ב', '', '43.2', 'אלון אמריקאי חדש'],
   ['Wild Turkey 101', 'ווילד טורקי', 'ארה״ב', '', '50.5', 'אלון אמריקאי חדש'],
+  ['Blanton\'s Original', 'באפלו טרייס', 'ארה״ב', '', '46.5', 'אלון אמריקאי חדש', ['blantons original single barrel', 'blantons']],
+  ['Blanton\'s Gold Edition', 'באפלו טרייס', 'ארה״ב', '', '51.5', 'אלון אמריקאי חדש'],
+  ['Bulleit Bourbon', 'בולט', 'ארה״ב', '', '45', 'אלון אמריקאי חדש'],
+  ['Bulleit Rye', 'בולט', 'ארה״ב', '', '45', '', ['bulleit 95 rye']],
+  ['Eagle Rare 10', 'באפלו טרייס', 'ארה״ב', '10', '', 'אלון אמריקאי חדש', ['eagle rare']],
+  ['Elijah Craig Small Batch', 'הבן היל', 'ארה״ב', '', '47', 'אלון אמריקאי חדש'],
+  ['Evan Williams', 'הבן היל', 'ארה״ב', '', '43', 'אלון אמריקאי חדש', ['evan williams black']],
+  ['Evan Williams Bottled in Bond', 'הבן היל', 'ארה״ב', '', '50', 'אלון אמריקאי חדש'],
+  ['Four Roses', 'פור רוזס', 'ארה״ב', '', '40', 'אלון אמריקאי חדש', ['four roses bourbon']],
+  ['Four Roses Small Batch', 'פור רוזס', 'ארה״ב', '', '45', 'אלון אמריקאי חדש'],
+  ['Four Roses Single Barrel', 'פור רוזס', 'ארה״ב', '', '50', 'אלון אמריקאי חדש'],
+  ['Gentleman Jack', 'ג\'ק דניאלס', 'ארה״ב', '', '40', ''],
+  ['Jack Daniel\'s Old No. 7', 'ג\'ק דניאלס', 'ארה״ב', '', '', '', ['jack daniels']],
+  ['Jim Beam White Label', 'ג\'ים בים', 'ארה״ב', '', '40', 'אלון אמריקאי חדש', ['jim beam', 'jim beam white']],
+  ['Knob Creek 9', 'ג\'ים בים', 'ארה״ב', '9', '50', 'אלון אמריקאי חדש'],
+  ['Knob Creek Rye', 'ג\'ים בים', 'ארה״ב', '', '50', ''],
+  ['Maker\'s Mark 46', 'מייקרס מארק', 'ארה״ב', '', '', ''],
   // עוד מדינות
   ['Kavalan Classic', 'קוואלאן', 'טייוואן', '', '40', ''],
-  ['Amrut Fusion', 'אמרוט', 'הודו', '', '50', 'בורבון']
+  ['Amrut Fusion', 'אמרוט', 'הודו', '', '50', 'בורבון'],
+  ['Amrut Peated', 'אמרוט', 'הודו', '', '46', '', ['amrut peated indian']],
+  ['Indri Trini', 'אינדרי', 'הודו', '', '46', 'בורבון + יין + שרי', ['indri trini three wood']],
+  ['Paul John Brilliance', 'פול ג\'ון', 'הודו', '', '', ''],
+  ['Kavalan Concertmaster Sherry', 'קוואלאן', 'טייוואן', '', '40', 'שרי', ['kavalan concertmaster sherry cask finish']],
+  ['Kavalan Distillery Select No. 1', 'קוואלאן', 'טייוואן', '', '40', '', ['kavalan distillery select']],
+  ['Kavalan Triple Sherry', 'קוואלאן', 'טייוואן', '', '', 'שרי', ['kavalan triple sherry cask']],
+  ['Starward Nova', 'סטארווארד', 'אוסטרליה', '', '41', ''],
+  ['Armorik Classic', 'ארמוריק', 'צרפת', '', '46', ''],
+  ['Cotswolds Signature', 'קוטסוולדס', 'אנגליה', '', '46', '', ['cotswold whisky']],
+  ['Filey Bay Flagship', 'פיילי ביי', 'אנגליה', '', '46', '', ['filey bay']],
+  ['Canadian Club', 'קנדיאן קלאב', 'קנדה', '', '40', '']
 ].map(([name, distillery, region, age, abv, cask, aliases = []]) => ({
   name, distillery, region, age, abv, cask,
   // גם השם בעברית עובד, למשל "טליסקר 10"
-  keys: [name, ...aliases, age ? `${distillery} ${age}` : ''].filter(Boolean).map(tokens)
+  keys: [name, ...aliases, age ? `${hebrewBrand(name, distillery)} ${age}` : ''].filter(Boolean).map(tokens)
 }));
+
+// השם העברי של המותג. בדרך כלל הוא שם המזקקה, אבל Ledaig למשל הוא "לדאיג" ולא "טוברמורי"
+function hebrewBrand(name, distillery) {
+  const brand = BRANDS.find(b => startsWith(tokens(name), b.words));
+  return brand ? brand.hebrew : distillery;
+}
 
 // הופך שם למילים "נקיות", כדי ש-"Talisker 10 Year Old" ו-"talisker 10yo" ייחשבו אותו בקבוק
 function tokens(text) {
   return text
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')                  // "ù" → "u"
     .toLocaleLowerCase()
-    .replace(/[-–]/g, ' ')                                             // "10-year-old" → "10 year old"
+    .replace(/[-–/]/g, ' ')                                            // "10-year-old" → "10 year old"
+    .replace(/\d+([.,]\d+)?\s*(%|ml\b|cl\b)/g, ' ')                    // "46%" ו-"700ml" הם לא חלק מהשם
     .replace(/(\d+)\s*(years?\s*old|years?|yo|y\.o\.?|שנים|שנה)/g, '$1') // "10 year old" → "10"
-    .replace(/&/g, ' ')
-    .replace(/['’"`״׳.,()]/g, ' ')
+    .replace(/single malt|\bscotch\b|\bwhiske?y\b/g, ' ')              // מילים שמופיעות כמעט בכל תווית
+    .replace(/['’`׳]/g, '')                                            // "Maker's" → "makers"
+    .replace(/[&"״.,()]/g, ' ')
     .split(/\s+/)
     .filter(w => w && w !== 'the');
 }
 
-// מוצא את הבקבוק המתאים ביותר בקטלוג, או null
+function includesAll(words, part) {
+  return part.every(w => words.includes(w));
+}
+
+function startsWith(words, start) {
+  return start.length > 0 && start.every((w, i) => words[i] === w);
+}
+
+const CATALOG_FIELDS = ['distillery', 'region', 'age', 'abv', 'cask'];
+
+// רק הפרטים שזהים בכל הבקבוקים שברשימה (אם יש בקבוק אחד – כל הפרטים שלו)
+function sharedFields(items, fields = CATALOG_FIELDS) {
+  return Object.fromEntries(fields
+    .filter(field => items.every(item => item[field] === items[0][field]))
+    .map(field => [field, items[0][field]]));
+}
+
+// המילים שכל הבקבוקים של המזקקה מתחילים בהן, למשל "glen scotia"
+function brandWords(distillery) {
+  const names = CATALOG.filter(item => item.distillery === distillery).map(item => item.keys[0]);
+  const end = names[0].findIndex((w, i) => /^\d+$/.test(w) || names.some(name => name[i] !== w));
+  return end === -1 ? names[0] : names[0].slice(0, end);
+}
+
+// מחפש בקטלוג. מחזיר { exact, label, values }, או null אם אין שום דבר מתאים.
+// exact = זה הבקבוק עצמו. אחרת values כולל רק פרטים שבטוח נכונים, כמו המזקקה והאזור.
 function findInCatalog(name) {
   const query = tokens(name);
   if (!query.length) return null;
-  let best = null;
-  let bestScore = 0;
-  CATALOG.forEach(item => {
-    item.keys.forEach(key => {
-      let score = 0;
-      if (key.every(w => query.includes(w))) {
-        score = 100 + key.length;   // כל מילות הבקבוק נמצאות במה שהקלדת – התאמה חזקה
-      } else if (query.length >= 2 && query.every(w => key.includes(w))) {
-        score = query.length;       // הקלדת רק חלק מהשם (למשל "macallan 12") – התאמה חלשה
-      }
-      if (score > bestScore) {
-        best = item;
-        bestScore = score;
-      }
-    });
+
+  // 1. אותן מילים בדיוק, בכל סדר
+  let same = CATALOG.filter(item =>
+    item.keys.some(key => key.length === query.length && includesAll(query, key) && includesAll(key, query)));
+  if (same.length > 1) {
+    // כמה בקבוקים מתאימים, למשל "Akashi". אם הוקלד השם המלא של אחד מהם – זה הוא
+    const typed = name.trim().toLowerCase();
+    const full = same.filter(item => item.name.toLowerCase() === typed);
+    if (full.length) same = full;
+  }
+  if (same.length === 1) return { exact: true, label: same[0].name, values: sharedFields(same) };
+
+  // 2. הקלידו רק חלק מהשם, למשל "macallan 12" – אולי כמה בקבוקים מתאימים
+  const partial = same.length ? same : CATALOG.filter(item => item.keys.some(key => includesAll(key, query)));
+  if (partial.length === 1 && query.length >= 2) {
+    // אם חסר גיל ("glen elgin") אי אפשר לדעת שזה הבקבוק
+    const key = partial[0].keys.find(k => includesAll(k, query));
+    if (!key.some(w => /^\d+$/.test(w) && !query.includes(w))) {
+      return { exact: true, label: partial[0].name, values: sharedFields(partial) };
+    }
+  }
+  if (partial.length) {
+    const numbers = query.filter(w => /^\d+$/.test(w));
+    const values = sharedFields(partial, partial.length > 1 && numbers.length
+      ? CATALOG_FIELDS : ['distillery', 'region']);
+    if (values.distillery) return { exact: false, label: partial[0].distillery, values };
+  }
+
+  // 3. הבקבוק לא בקטלוג, אבל המזקקה כן, למשל "Ardbeg Smokiverse"
+  const brand = BRANDS.find(b => startsWith(query, b.words) || startsWith(query, tokens(b.hebrew)));
+  const sister = CATALOG.find(item => brand
+    ? item.distillery === brand.distillery
+    : startsWith(query, brandWords(item.distillery)) || startsWith(query, tokens(item.distillery)));
+  return sister
+    ? { exact: false, label: sister.distillery, values: sharedFields([sister], ['distillery', 'region']) }
+    : null;
+}
+
+// מה מולא אוטומטית (שדה ← ערך), ולאיזה שם. כך אם השם משתנה, הפרטים הישנים לא נשארים
+const autoFilled = new Map();
+let autofillName = '';
+
+function rememberName() {
+  autofillName = tokens(nameInput.value).join(' ');
+}
+
+// השם השתנה לבקבוק אחר: מנקים את מה שמולא לפי השם הקודם. מה שהוקלד ידנית נשאר.
+// רווח או אות גדולה לא נחשבים שינוי.
+function handleNameChange() {
+  if (!autofillName || tokens(nameInput.value).join(' ') === autofillName) return;
+  let cleared = 0;
+  autoFilled.forEach((value, field) => {
+    if (form.elements[field].value !== value) return; // שונה ידנית
+    form.elements[field].value = '';
+    cleared++;
   });
-  return best;
+  const chatWasOpen = !chatHelp.hidden;
+  resetAutofill();
+  showChatHelp(chatWasOpen);
+  if (cleared) setAutofillStatus('השם השתנה, אז ניקיתי את הפרטים שמולאו אוטומטית. אפשר למלא שוב.');
 }
 
 // ממלא רק שדות ריקים, ומחזיר כמה שדות מולאו
@@ -920,6 +1232,7 @@ function fillEmptyFields(values) {
     const input = form.elements[field];
     if (value && input && !input.value.trim()) {
       input.value = value;
+      autoFilled.set(field, value);
       if (NUMBER_FIELDS.includes(field)) setNumberError(field, false);
       filled++;
     }
@@ -932,165 +1245,7 @@ function setAutofillStatus(text, isError = false) {
   autofillStatus.classList.toggle('is-error', isError);
 }
 
-// ---------- מילוי אוטומטי: חיפוש חי ב-Whiskybase (דרך Apify) ----------
-
-const APIFY_TOKEN_KEY = 'whisky-journal.apifyToken';
-const APIFY_RUN_URL = 'https://api.apify.com/v2/acts/mrdoe~whiskybase-scraper/run-sync-get-dataset-items?timeout=60';
-
-let autofillRun = 0; // מספר החיפוש הנוכחי; חיפוש ישן שחוזר אחרי שסגרו את הטופס לא ימלא כלום
-
-function getApifyToken() {
-  try {
-    return localStorage.getItem(APIFY_TOKEN_KEY) || '';
-  } catch (e) {
-    return '';
-  }
-}
-
-function updateApifyButton() {
-  apifyBtn.textContent = getApifyToken() ? 'ניתוק מ-Whiskybase' : 'חיבור ל-Whiskybase';
-}
-
-function cancelAutofill() {
-  autofillRun++;
-  autofillBtn.disabled = false;
-  autofillBtn.removeAttribute('aria-busy');
-  setAutofillStatus('');
-}
-
-// מריץ את כלי האיסוף של Whiskybase ב-Apify ומחזיר את התוצאות
-async function runWhiskybase(input) {
-  const response = await fetch(APIFY_RUN_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getApifyToken()}` },
-    body: JSON.stringify({ maxItems: 1, scrapeProductDetails: false, ...input })
-  });
-  if (response.status === 401 || response.status === 403) throw new Error('token');
-  if (!response.ok) throw new Error(`http ${response.status}`);
-  const items = await response.json();
-  return Array.isArray(items) ? items : [];
-}
-
-// מנחש את שם המותג בכתובת החנות: "Glen Scotia Double Cask" → glen-scotia, ואז glen
-function brandSlugs(name) {
-  const words = name.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  if (words[0] === 'the') words.shift();
-  const slugs = [];
-  if (words.length >= 2 && !/^\d+$/.test(words[1])) slugs.push(`${words[0]}-${words[1]}`);
-  if (words[0]) slugs.push(words[0]);
-  return slugs;
-}
-
-// כמה ממילות השם שהקלדת מופיעות בשם המוצר בחנות. מספר (גיל) חייב להתאים בדיוק.
-function titleScore(query, title) {
-  const t = tokens(title);
-  if (query.some(w => /^\d+$/.test(w) && !t.includes(w))) return 0;
-  return query.filter(w => t.includes(w)).length;
-}
-
-const SHOP_REGIONS = {
-  islay: 'איילה', speyside: 'ספייסייד', highlands: 'היילנדס', highland: 'היילנדס',
-  lowlands: 'לואלנדס', lowland: 'לואלנדס', campbeltown: 'קמפבלטאון', islands: 'האיים',
-  island: 'האיים', japan: 'יפן', israel: 'ישראל', ireland: 'אירלנד', usa: 'ארה״ב',
-  'united states': 'ארה״ב', taiwan: 'טייוואן', india: 'הודו'
-};
-
-// מתרגם מוצר מהחנות לשדות של הטופס
-function shopItemToFields(item) {
-  const text = `${item.title || ''} ${item.description || ''}`;
-  const lower = text.toLowerCase();
-  const age = /(\d{1,2})[\s-]*(?:years?[\s-]*old|yo\b)/i.exec(item.title || '');
-  const abv = /(\d{2}(?:[.,]\d{1,2})?)\s*%/.exec(text);
-
-  let region = '';
-  (item.categories || []).forEach(c => {
-    const name = (c.title || '').toLowerCase();
-    if (SHOP_REGIONS[name] && (!region || region === 'סקוטלנד')) region = SHOP_REGIONS[name];
-    if (name === 'scotland' && !region) region = 'סקוטלנד';
-  });
-
-  const casks = [];
-  if (/bourbon/.test(lower)) casks.push('בורבון');
-  if (/sherry|oloroso|pedro xim|\bpx\b/.test(lower)) casks.push('שרי');
-  if (/\bport\b/.test(lower)) casks.push('פורט');
-  if (/\bwine\b/.test(lower)) casks.push('יין');
-  if (/\brum\b/.test(lower)) casks.push('רום');
-  if (/mizunara/.test(lower)) casks.push('מיזונרה');
-
-  const currency = { EUR: '€', USD: '$', ILS: '₪' }[item.currency] || '';
-  return {
-    distillery: item.brand || '',
-    region,
-    age: age ? age[1] : '',
-    abv: abv ? abv[1].replace(',', '.') : '',
-    cask: casks.join(' + '),
-    price: currency && item.price ? String(item.price) : '',
-    currency: currency && item.price ? currency : ''
-  };
-}
-
-async function searchWhiskybase(name, run) {
-  const query = tokens(name);
-  autofillBtn.disabled = true;
-  autofillBtn.setAttribute('aria-busy', 'true');
-  setAutofillStatus('מחפש ב-Whiskybase… (עד כ-20 שניות)');
-
-  try {
-    // שלב 1: דף המותג בחנות – כל הבקבוקים של המותג
-    let best = null;
-    // צריך לפחות 2 מילים תואמות (או מילה אחת, אם השם הוא מילה אחת) – שם המותג לבדו לא מספיק
-    let bestScore = Math.min(query.length, 2) - 1;
-    for (const slug of brandSlugs(name)) {
-      const items = await runWhiskybase({
-        startUrls: [{ url: `https://shop.whiskybase.com/us/brands/${slug}/page1.html` }],
-        maxItems: 48
-      });
-      if (run !== autofillRun) return; // סגרו את הטופס או התחילו חיפוש חדש
-      items.forEach(item => {
-        const score = titleScore(query, item.title || '');
-        if (score > bestScore) {
-          best = item;
-          bestScore = score;
-        }
-      });
-      if (best) break;
-    }
-
-    if (!best) {
-      setAutofillStatus('לא נמצא ב-Whiskybase. אולי הבקבוק לא נמכר כרגע בחנות שלהם, או שהשם כתוב אחרת.', true);
-      return;
-    }
-    if (!confirm(`נמצא ב-Whiskybase: "${best.title}".\nלמלא לפיו?`)) {
-      setAutofillStatus('');
-      return;
-    }
-
-    // שלב 2: הדף של הבקבוק עצמו – שם מופיע גם האזור
-    setAutofillStatus(`מביא את הפרטים של "${best.title}"…`);
-    const details = await runWhiskybase({ startUrls: [{ url: best.url }], scrapeProductDetails: true });
-    if (run !== autofillRun) return;
-
-    const fields = shopItemToFields(details[0] || best);
-    const priceWasEmpty = !form.elements.price.value.trim();
-    const filled = fillEmptyFields(fields);
-    if (priceWasEmpty && fields.price) currencySelect.value = fields.currency;
-    setAutofillStatus(filled
-      ? `מולאו ${filled} שדות מ-Whiskybase ("${best.title}").${priceWasEmpty && fields.price ? ' המחיר הוא מחיר החנות שלהם.' : ''}`
-      : 'נמצא ב-Whiskybase, אבל כל השדות שהוא יודע למלא כבר מלאים.');
-  } catch (e) {
-    if (run !== autofillRun) return;
-    setAutofillStatus(e.message === 'token'
-      ? 'המפתח של Apify לא תקין. לחץ "ניתוק מ-Whiskybase" וחבר מחדש.'
-      : 'החיפוש ב-Whiskybase נכשל (אולי אין אינטרנט). אפשר לנסות שוב.', true);
-  } finally {
-    if (run === autofillRun) {
-      autofillBtn.disabled = false;
-      autofillBtn.removeAttribute('aria-busy');
-    }
-  }
-}
-
-// הכפתור "מילוי אוטומטי": קודם הקטלוג, ואם לא נמצא – Whiskybase
+// הכפתור "מילוי אוטומטי": ממלא מהקטלוג, ומה שלא נמצא שם – בעזרת צ'אט
 function autofill() {
   const name = nameInput.value.trim();
   if (!name) {
@@ -1098,57 +1253,182 @@ function autofill() {
     nameInput.focus();
     return;
   }
-  const run = ++autofillRun;
 
-  const item = findInCatalog(name);
-  if (item) {
-    const filled = fillEmptyFields({
-      distillery: item.distillery, region: item.region, age: item.age, abv: item.abv, cask: item.cask
-    });
+  rememberName();
+  const found = findInCatalog(name);
+  const filled = found ? fillEmptyFields(found.values) : 0;
+  if (found && found.exact) {
     setAutofillStatus(filled
-      ? `מולאו ${filled} שדות מהקטלוג (${item.name}).`
-      : `נמצא בקטלוג (${item.name}), אבל השדות כבר מלאים.`);
+      ? `מולאו ${filled} שדות מהקטלוג (${found.label}). כדאי להשוות לתווית.`
+      : `נמצא בקטלוג (${found.label}), אבל השדות כבר מלאים.`);
+    // בקבוק שאחוז האלכוהול שלו משתנה או לא ידוע – הצ'אט יכול להשלים
+    const missingAbv = !form.elements.abv.value.trim();
+    if (missingAbv) autofillStatus.append(' אחוז האלכוהול חסר. אפשר לבדוק בתווית, או בעזרת צ\'אט:');
+    showChatHelp(missingAbv);
     return;
   }
 
-  if (!getApifyToken()) {
-    setAutofillStatus('לא נמצא בקטלוג. כדי לחפש גם ב-Whiskybase, לחץ "חיבור ל-Whiskybase".', true);
-    return;
-  }
-  if (!/[a-z]/i.test(name)) {
-    setAutofillStatus('לא נמצא בקטלוג. החיפוש ב-Whiskybase עובד רק עם שם באנגלית.', true);
-    return;
-  }
-  if (!confirm('הבקבוק לא נמצא בקטלוג.\nלחפש ב-Whiskybase? (עד כ-20 שניות, ועולה קצת קרדיט ב-Apify)')) {
-    setAutofillStatus('');
-    return;
-  }
-  searchWhiskybase(name, run);
+  setAutofillStatus(filled
+    ? `לא מצאתי את הבקבוק המדויק, אז מילאתי רק מה שבטוח (${found.label}). את השאר אפשר להשלים בעזרת צ'אט:`
+    : 'הבקבוק לא נמצא בקטלוג. אפשר להיעזר בצ\'אט:');
+  showChatHelp(true);
 }
 
-// חיבור וניתוק: המפתח נשמר רק בדפדפן הזה
-function toggleApify() {
-  if (getApifyToken()) {
-    if (!confirm('לנתק את החיבור ל-Whiskybase? המפתח יימחק מהדפדפן.')) return;
-    try { localStorage.removeItem(APIFY_TOKEN_KEY); } catch (e) { /* אין מה למחוק */ }
-    updateApifyButton();
-    setAutofillStatus('החיבור ל-Whiskybase נותק.');
+// ---------- מילוי אוטומטי: עזרה מצ'אט AI ----------
+// היומן לא שולח כלום לאינטרנט: המשתמש מעתיק שאלה, ומדביק כאן את התשובה.
+
+const CHAT_LABELS = {
+  name: 'הבקבוק שזוהה', distillery: 'מזקקה', region: 'אזור / מדינה',
+  age: 'גיל', abv: 'אחוז אלכוהול', cask: 'סוג חבית'
+};
+
+let chatValues = null; // הפרטים מהתשובה האחרונה, שמחכים לאישור
+
+function setChatStatus(text, isError = false) {
+  chatStatus.textContent = text;
+  chatStatus.classList.toggle('is-error', isError);
+}
+
+function hideChatPreview() {
+  chatValues = null;
+  chatPreview.hidden = true;
+  chatDetails.replaceChildren();
+}
+
+function showChatHelp(show) {
+  chatHelp.hidden = !show;
+  chatBtn.setAttribute('aria-expanded', String(show));
+}
+
+// מצב התחלתי: כשפותחים, מנקים או סוגרים את הטופס
+function resetAutofill() {
+  setAutofillStatus('');
+  setChatStatus('');
+  hideChatPreview();
+  chatAnswer.value = '';
+  showChatHelp(false);
+  autoFilled.clear();
+  autofillName = '';
+}
+
+function chatQuestion(name) {
+  return `מצא את הפרטים של בקבוק הוויסקי הזה: ${name}
+
+החזר רק את המבנה הבא, כשהערכים ממולאים, בלי טקסט נוסף:
+{"name": "", "distillery": "", "region": "", "age": "", "abv": "", "cask": ""}
+
+- name: השם המלא של הבקבוק באנגלית.
+- distillery: שם המזקקה בעברית.
+- region: בעברית. לסקוטלנד אחד מאלה: איילה, ספייסייד, היילנדס, האיים, לואלנדס, קמפבלטאון. למדינה אחרת – שם המדינה.
+- age: מספר השנים שעל התווית, רק מספר. אם אין גיל על התווית – להשאיר ריק.
+- abv: אחוז האלכוהול, רק מספר.
+- cask: סוגי החביות בעברית עם + ביניהם, למשל: בורבון + שרי.
+
+אם אתה לא בטוח בפרט מסוים, השאר אותו ריק ואל תנחש. אל תשתמש במירכאות בתוך הערכים.`;
+}
+
+async function copyChatQuestion() {
+  const name = nameInput.value.trim();
+  if (!name) {
+    setChatStatus('כתוב קודם את שם הבקבוק.', true);
+    nameInput.focus();
     return;
   }
-  const token = (prompt(
-    'הדבק כאן את המפתח (API token) מחשבון Apify שלך.\n' +
-    'נמצא ב-Apify תחת Settings ← API & Integrations.\n' +
-    'המפתח נשמר רק בדפדפן הזה.'
-  ) || '').trim();
-  if (!token) return;
+  rememberName();
+  const question = chatQuestion(name);
   try {
-    localStorage.setItem(APIFY_TOKEN_KEY, token);
+    await navigator.clipboard.writeText(question);
+    setChatStatus('השאלה הועתקה. עכשיו מדביקים אותה בצ\'אט.');
   } catch (e) {
-    alert('לא הצלחתי לשמור את המפתח בדפדפן.');
+    // הדפדפן חסם את ההעתקה – מציגים את השאלה כדי שאפשר יהיה להעתיק ידנית
+    chatAnswer.value = question;
+    hideChatPreview();
+    chatAnswer.focus();
+    chatAnswer.select();
+    setChatStatus('ההעתקה נחסמה. השאלה מסומנת בתיבה: העתק אותה משם, ואז הדבק במקומה את התשובה.', true);
+  }
+}
+
+// מוציא מהטקסט את הפרטים שבין { ל-}, גם אם יש טקסט מסביב. מחזיר null אם אי אפשר לקרוא.
+// אם הועתקה כל השיחה, כולל השאלה, לוקחים את החלק האחרון שיש בו פרטים.
+function parseChatAnswer(text) {
+  const answers = (text.match(/\{[^{}]*\}/g) || []).map(parseChatPart).filter(Boolean);
+  return answers.reverse().find(hasDetails) || answers[0] || null;
+}
+
+// האם יש כאן פרט שאפשר למלא? (השם לבדו לא נחשב)
+function hasDetails(raw) {
+  return Object.keys(cleanChatValues(raw)).some(field => field !== 'name');
+}
+
+function parseChatPart(part) {
+  const json = part.replace(/ארה"ב/g, 'ארה״ב'); // מירכאות רגילות באמצע ערך שוברות את המבנה
+  for (const attempt of [json, json.replace(/[“”„]/g, '"')]) {
+    try { return JSON.parse(attempt); } catch (e) { /* מנסים את הגרסה הבאה */ }
+  }
+  return null;
+}
+
+// משאיר רק שדות מוכרים עם ערכים הגיוניים
+function cleanChatValues(raw) {
+  const values = {};
+  Object.keys(CHAT_LABELS).forEach(field => {
+    const value = raw[field];
+    if (typeof value !== 'string' && typeof value !== 'number') return;
+    let text = String(value).trim().slice(0, 100);
+    if (NUMBER_FIELDS.includes(field)) {
+      const number = /-?\d+(?:[.,]\d+)?/.exec(text); // "46%" → 46
+      text = number ? number[0].replace(',', '.') : '';
+      if (Number(text) <= 0 || !inFieldRange(field, text)) text = '';
+    }
+    if (text) values[field] = text;
+  });
+  return values;
+}
+
+function readChatAnswer() {
+  hideChatPreview();
+  if (!chatAnswer.value.trim()) {
+    setChatStatus('הדבק קודם את התשובה של הצ\'אט.', true);
+    chatAnswer.focus();
     return;
   }
-  updateApifyButton();
-  setAutofillStatus('מחובר ל-Whiskybase. בקבוק שלא נמצא בקטלוג יחופש שם.');
+  const raw = parseChatAnswer(chatAnswer.value);
+  if (!raw) {
+    setChatStatus('לא הצלחתי לקרוא את התשובה. ודא שהעתקת את כולה, כולל הסימנים { }.', true);
+    return;
+  }
+  const { name, ...values } = cleanChatValues(raw);
+  if (!Object.keys(values).length) {
+    setChatStatus('אין בתשובה פרטים שאפשר למלא. אולי הודבקה השאלה, או שהצ\'אט לא מכיר את הבקבוק.', true);
+    return;
+  }
+
+  Object.entries({ ...(name && { name }), ...values }).forEach(([field, value]) => {
+    const dd = el('dd', '', value);
+    dd.dir = 'auto';
+    if (field !== 'name' && form.elements[field].value.trim()) {
+      dd.append(' ', el('span', 'chat-note', '(השדה כבר מלא, לא ישתנה)'));
+    }
+    chatDetails.append(el('dt', '', CHAT_LABELS[field]), dd);
+  });
+  chatValues = values;
+  chatPreview.hidden = false;
+  rememberName();
+  setChatStatus('התשובה נקראה. בדוק את הפרטים למטה.');
+}
+
+function fillFromChat() {
+  if (!chatValues) return;
+  const filled = fillEmptyFields(chatValues);
+  chatAnswer.value = '';
+  hideChatPreview();
+  setChatStatus('');
+  showChatHelp(false);
+  setAutofillStatus(filled
+    ? `מולאו ${filled} שדות מהצ'אט. כדאי להשוות לתווית.`
+    : 'כל השדות כבר היו מלאים, אז שום דבר לא השתנה.');
+  chatBtn.focus();
 }
 
 // ---------- שמירה קבועה בדפדפן (localStorage) ----------
@@ -1445,10 +1725,20 @@ sortSelect.addEventListener('change', () => {
   sortState.dir = dir;
   renderList();
 });
-// מילוי אוטומטי וחיבור ל-Whiskybase
+
+// מילוי אוטומטי ועזרה מצ'אט
 autofillBtn.addEventListener('click', autofill);
-apifyBtn.addEventListener('click', toggleApify);
-updateApifyButton();
+chatBtn.addEventListener('click', () => showChatHelp(chatHelp.hidden));
+chatCopyBtn.addEventListener('click', copyChatQuestion);
+chatReadBtn.addEventListener('click', readChatAnswer);
+chatFillBtn.addEventListener('click', fillFromChat);
+// התשובה השתנתה – התצוגה הקודמת כבר לא נכונה
+chatAnswer.addEventListener('input', () => {
+  hideChatPreview();
+  setChatStatus('');
+});
+// המפתח של Apify מגרסה קודמת כבר לא בשימוש, אז לא משאירים אותו בדפדפן
+try { localStorage.removeItem('whisky-journal.apifyToken'); } catch (e) { /* האחסון חסום */ }
 
 // לשוניות: לחיצה, או חצים במקלדת כשהפוקוס על לשונית
 [tabJournal, tabStats].forEach(tab => {
@@ -1510,6 +1800,7 @@ nameInput.addEventListener('input', () => {
   if (nameInput.value.trim()) {
     setNameError(false);
   }
+  handleNameChange();
 });
 
 form.addEventListener('submit', event => {

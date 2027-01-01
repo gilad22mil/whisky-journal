@@ -78,7 +78,24 @@
           <span class="error-msg" id="name-error" hidden>צריך למלא את שם הבקבוק</span>
           <div class="autofill-meta">
             <p class="autofill-status" id="autofill-status" aria-live="polite"></p>
-            <button type="button" class="link-btn" id="apify-btn">חיבור ל-Whiskybase</button>
+            <button type="button" class="link-btn" id="chat-btn"
+                    aria-expanded="false" aria-controls="chat-help">עזרה מצ'אט</button>
+          </div>
+
+          <!-- עזרה מצ'אט AI: מעתיקים שאלה, מדביקים את התשובה, בודקים וממלאים.
+               לתיבת התשובה אין name, כדי שלא תישמר עם הטעימה -->
+          <div class="chat-help" id="chat-help" role="group" aria-label="עזרה מצ'אט" hidden>
+            <p class="chat-step"><strong>1.</strong> מעתיקים שאלה מוכנה על הבקבוק, ומדביקים אותה ב-Claude, ב-ChatGPT או בכל צ'אט אחר.</p>
+            <button type="button" class="tool-btn" id="chat-copy-btn">העתקת השאלה</button>
+            <label class="chat-step" for="chat-answer"><strong>2.</strong> מדביקים כאן את התשובה של הצ'אט:</label>
+            <textarea id="chat-answer" rows="3" autocomplete="off"></textarea>
+            <button type="button" class="tool-btn" id="chat-read-btn">קריאת התשובה</button>
+            <p class="autofill-status" id="chat-status" aria-live="polite"></p>
+            <div id="chat-preview" hidden>
+              <p class="chat-step"><strong>3.</strong> בודקים וממלאים. צ'אט יכול לטעות, כדאי להשוות לתווית.</p>
+              <dl class="chat-details" id="chat-details"></dl>
+              <button type="button" class="tool-btn" id="chat-fill-btn">מילוי השדות הריקים</button>
+            </div>
           </div>
         </div>
 
