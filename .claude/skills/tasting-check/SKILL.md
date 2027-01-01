@@ -29,6 +29,8 @@ allowed-tools: Read, Grep, Glob
 - ב-`index.html`: אין `<script src="http...">`, אין `<link href="http...">`, אין `//cdn`, אין Google Fonts.
 - ב-`style.css`: אין `@import`, אין `url(http...)`, אין `@font-face` שמוריד גופן.
 - ב-`app.js`: אין `import`/`require`, אין `fetch` לכתובת חיצונית.
+  - **חריג מותר (לציין, לא להכשיל):** ה-`fetch` היחיד של "מילוי אוטומטי", שפונה לכתובת שבקבוע `APIFY_RUN_URL`, כל עוד היא מתחילה ב-`https://api.apify.com/v2/acts/mrdoe~whiskybase-scraper/`, והפנייה נשלחת רק אחרי שהמשתמש חיבר את השירות ואישר ב-`confirm()`.
+  - כל `fetch` אחר, או שינוי של הכתובת הזו: ❌.
 - אין קבצים כמו `package.json` או `node_modules`.
 - יש בדיוק שלושה קבצי מקור (קבצי גיבוי כמו `index.backup.html` רק מציינים, לא נכשלים).
 
